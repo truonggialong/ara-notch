@@ -23,7 +23,7 @@ final class FilesViewModel: ObservableObject {
     @Published var showsDropTargets = false
 
     var onDrop: (([URL]) -> Void)?
-    /// Files let go over an action's tile: add them, then do that action.
+    /// Files let go over an action's tile: add them, then do that action with them alone.
     var onDropOnTile: (([URL], FileDropTile) -> Void)?
     var onRemove: ((URL) -> Void)?
     var onClear: (() -> Void)?
@@ -36,7 +36,7 @@ final class FilesViewModel: ObservableObject {
 /// into a PDF or sent by AirDrop. Results are new files next to the originals.
 @MainActor
 public final class FilesController {
-    private let viewModel = FilesViewModel()
+    let viewModel = FilesViewModel()
     private var dragWatch: Timer?
 
     public init() {
@@ -48,17 +48,20 @@ public final class FilesController {
             guard let self else { return }
             AraHaptics.play(.tap)
             self.add(urls)
+            // Only what was let go here: files kept on the page from before were not meant, and
+            // must not be sent to someone or changed along with them.
+            let dropped = self.viewModel.files.filter(urls.contains)
+            guard !dropped.isEmpty else { return }
             if let action = tile.action {
-                // Not every file can take every action; then the files are just kept.
-                self.run(action)
+                self.run(action, on: dropped)
             } else {
-                self.airDrop()
+                self.airDrop(dropped)
             }
         }
         viewModel.onRemove = { [weak self] url in self?.viewModel.files.removeAll { $0 == url } }
         viewModel.onClear = { [weak self] in self?.clear() }
-        viewModel.onAction = { [weak self] action in self?.run(action) }
-        viewModel.onAirDrop = { [weak self] in self?.airDrop() }
+        viewModel.onAction = { [weak self] action in self.map { $0.run(action, on: $0.viewModel.files) } }
+        viewModel.onAirDrop = { [weak self] in self.map { $0.airDrop($0.viewModel.files) } }
         viewModel.onReveal = { [weak self] in
             guard let results = self?.viewModel.results, !results.isEmpty else { return }
             NSWorkspace.shared.activateFileViewerSelecting(results)
@@ -117,7 +120,7 @@ public final class FilesController {
             "resize-50": .resize(percent: 50), "resize-25": .resize(percent: 25), "compress": .compress, "pdf": .makePDF,
         ]
         if let action = actions[name] {
-            run(action)
+            run(action, on: viewModel.files)
         }
     }
 
@@ -127,9 +130,13 @@ public final class FilesController {
         viewModel.message = nil
     }
 
-    private func run(_ action: FileAction) {
-        let files = viewModel.files
-        guard !viewModel.isBusy, FileActions.available(for: files).contains(action) else { return }
+    private func run(_ action: FileAction, on files: [URL]) {
+        guard !viewModel.isBusy else { return }
+        // Not every file can take every action; then the files are just kept, and the page says so.
+        guard FileActions.available(for: files).contains(action) else {
+            viewModel.message = L10n.string("page.files.notForAction")
+            return
+        }
         viewModel.isBusy = true
         viewModel.message = nil
         viewModel.results = []
@@ -183,8 +190,7 @@ public final class FilesController {
         }
     }
 
-    private func airDrop() {
-        let files = viewModel.files
+    private func airDrop(_ files: [URL]) {
         guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else {
             NSSound.beep()
             viewModel.message = L10n.string("page.files.airdrop.unavailable")
