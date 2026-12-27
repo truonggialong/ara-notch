@@ -73,9 +73,11 @@ let package = Package(
         tests("Agent", "Feature", dependencies: ["AgentFeature"]),
 
         core("Calendar"), feature("Calendar"), tests("Calendar", "Core", dependencies: ["CalendarCore"]),
+        tests("Calendar", "Feature", dependencies: ["CalendarFeature"]),
         core("Capture"), feature("Capture"),
         tests("Capture", "Core", dependencies: ["CaptureCore"]), tests("Capture", "Feature", dependencies: ["CaptureFeature"]),
         core("Files"), feature("Files"), tests("Files", "Core", dependencies: ["FilesCore"]),
+        tests("Files", "Feature", dependencies: ["FilesFeature"]),
         core("Media"), feature("Media"), tests("Media", "Core", dependencies: ["MediaCore"]),
         core("Overview", dependencies: ["NotchCore"]), feature("Overview"),
         tests("Overview", "Core", dependencies: ["OverviewCore"]), tests("Overview", "Feature", dependencies: ["OverviewFeature"]),

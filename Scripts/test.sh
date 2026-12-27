@@ -16,4 +16,5 @@ if [[ "$(xcode-select -p 2>/dev/null)" == "/Library/Developer/CommandLineTools" 
     ARGS+=(-Xswiftc -load-plugin-library -Xswiftc "$PLUGIN")
 fi
 
-exec swift test "${ARGS[@]}" "$@"
+# The bash of macOS (3.2) calls an empty array unset under `set -u`; this form passes nothing then.
+exec swift test ${ARGS[@]+"${ARGS[@]}"} "$@"
