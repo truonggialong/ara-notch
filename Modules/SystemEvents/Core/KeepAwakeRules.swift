@@ -189,25 +189,37 @@ public enum KeepAwakeRules {
     }
 
     /// The Trigger that wants the Mac kept awake now, by id, or nil when none does: an app in
-    /// the list running, power with an external display, or the hours of the schedule. A low
-    /// battery wants nothing.
+    /// the list running, power with an external display, or the hours of the schedule. Nothing
+    /// is wanted while a battery rule would stop the session again at once (see `stop`).
     public static func trigger(conditions: KeepAwakeConditions, settings: Settings, now: Date, calendar: Calendar = .current) -> String? {
         if !conditions.isOnPower, settings.stopsOnLowBattery, let battery = conditions.batteryPercent,
            battery <= settings.lowBatteryPercent {
             return nil
         }
+        if !conditions.isOnPower, settings.stopsWhenUnplugged { return nil }
         if let app = settings.triggerApps.first(where: conditions.runningApps.contains) {
             return "app:\(app)"
         }
         if settings.triggerDocked, conditions.isOnPower, conditions.externalDisplays > 0 {
             return "docked"
         }
-        if settings.triggerSchedule, settings.scheduleDays.contains(calendar.component(.weekday, from: now)) {
-            let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-            if minutes >= settings.scheduleStart, minutes < settings.scheduleEnd {
-                return "schedule"
-            }
+        if settings.triggerSchedule, isInSchedule(settings, now: now, calendar: calendar) {
+            return "schedule"
         }
         return nil
+    }
+
+    /// Whether `now` is in the schedule's hours. Hours that end before they start run over
+    /// midnight, and belong to the day they start on: Friday 22:00–06:00 ends on Saturday.
+    private static func isInSchedule(_ settings: Settings, now: Date, calendar: Calendar) -> Bool {
+        let weekday = calendar.component(.weekday, from: now)
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        let (start, end) = (settings.scheduleStart, settings.scheduleEnd)
+        guard start > end else {
+            return settings.scheduleDays.contains(weekday) && minutes >= start && minutes < end
+        }
+        let dayBefore = weekday == 1 ? 7 : weekday - 1
+        return (minutes >= start && settings.scheduleDays.contains(weekday))
+            || (minutes < end && settings.scheduleDays.contains(dayBefore))
     }
 }

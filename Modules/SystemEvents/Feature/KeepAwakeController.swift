@@ -189,7 +189,9 @@ public final class KeepAwakeController {
             set(KeepAwakeSession(ends: nil, until: .trigger(wanted)))
             return
         }
-        if case let .trigger(running) = session?.until, running != wanted {
+        // Stopped by a battery rule, the session is left to `refresh`, which says why it ended.
+        if let session, case let .trigger(running) = session.until, running != wanted,
+           KeepAwakeRules.stop(session, conditions: state, settings: rules, now: now) == nil {
             set(nil)
             return
         }

@@ -73,4 +73,28 @@ import Testing
         #expect(KeepAwakeRules.trigger(conditions: conditions(), settings: weekend, now: now, calendar: calendar) == nil)
         #expect(KeepAwakeRules.trigger(conditions: conditions(battery: 10, power: false, apps: ["com.apple.Keynote"]), settings: apps, now: now, calendar: calendar) == nil)
     }
+
+    /// Otherwise a session would start and stop again every half minute, with a notice each time.
+    @Test func noTriggerWantsWhatABatteryRuleWouldStopAtOnce() {
+        let settings = KeepAwakeRules.Settings(
+            stopsWhenUnplugged: true, triggerApps: ["com.apple.Keynote"], triggerSchedule: true)
+        let onBattery = conditions(battery: 80, power: false, apps: ["com.apple.Keynote"])
+        #expect(KeepAwakeRules.trigger(conditions: onBattery, settings: settings, now: now, calendar: calendar) == nil)
+        let onPower = conditions(battery: 80, power: true, apps: ["com.apple.Keynote"])
+        #expect(KeepAwakeRules.trigger(conditions: onPower, settings: settings, now: now, calendar: calendar) != nil)
+    }
+
+    /// Monday 22:00–06:00 runs through Monday night and ends on Tuesday morning.
+    @Test(arguments: [
+        (12, 21, false), (12, 22, true), (12, 23, true), (13, 0, true), (13, 5, true), (13, 6, false),
+        (13, 23, false), (12, 2, false),
+    ])
+    func hoursOverMidnightBelongToTheDayTheyStartOn(_ day: Int, _ hour: Int, _ wanted: Bool) throws {
+        let settings = KeepAwakeRules.Settings(
+            triggerSchedule: true, scheduleDays: [2], scheduleStart: 22 * 60, scheduleEnd: 6 * 60)
+        // 1970-01-12 is a Monday.
+        let time = try #require(calendar.date(from: DateComponents(year: 1970, month: 1, day: day, hour: hour)))
+        let trigger = KeepAwakeRules.trigger(conditions: conditions(), settings: settings, now: time, calendar: calendar)
+        #expect((trigger == "schedule") == wanted)
+    }
 }
