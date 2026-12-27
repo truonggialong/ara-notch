@@ -79,6 +79,9 @@ final class NotesStore: ObservableObject {
     private var writeCount: [String: Int] = [:]
     private var loadStamp: [Int: Int] = [:]
     private var ownWrites: [Int: Int] = [:]
+    /// Failed writes of each load that began at least a second after the date it saves against. Had one gone
+    /// through after all, the note's date would be a later one: while the date is unchanged, the load may try again.
+    private var tellableWrites: [Int: Int] = [:]
     /// The load whose edit is being saved now; its image files are kept by `trim`.
     private var inFlight: OpenNote?
     /// The modification date of the last write made from each load: the base for its next save.
@@ -200,14 +203,15 @@ final class NotesStore: ObservableObject {
     // MARK: Opening
 
     /// Saves the open note first. When that save, or a save of it made while `id` loads, ends in a conflict, the open
-    /// note stays (its edit could be lost otherwise); asking again then leaves it.
+    /// note stays (its edit could be lost otherwise); asking again then leaves it. When it fails, the open note stays
+    /// until its text is written or the user drops it (`retrySave`, `discardUnsaved`): each ask tries again.
     func openNote(_ id: String) async {
         let replaced = open
         let seen = replaced.map { conflicts[$0.generation, default: 0] }
         let generation = requestLoad(for: id)
         isReloading = id == replaced?.id
-        await flush()
-        if let replaced, conflictArose(on: replaced, since: seen) {
+        let isWritten = await saveBeforeLeaving()
+        if let replaced, !isWritten || conflictArose(on: replaced, since: seen) {
             if generation == latestRequest {
                 isReloading = false
                 latestRequestID = nil
@@ -244,6 +248,44 @@ final class NotesStore: ObservableObject {
         Self.log.error("A save of the note being left ended in a conflict; it stays open")
         saveState = .conflict
         return true
+    }
+
+    /// Whether the open note holds text Notes did not take: closing it would lose that text.
+    var holdsUnsavedText: Bool {
+        guard case .failed = saveState, let open else { return false }
+        guard Self.isDraft(open.id) else { return pending?.note.generation == open.generation }
+        let text = open.document.plainText.replacingOccurrences(of: "\u{FFFC}", with: "")
+        return open.document.imageCount > 0 || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// As `holdsUnsavedText`, and also text whose saving is not over (Notes does not answer).
+    var hasUnwrittenText: Bool {
+        holdsUnsavedText || pending != nil || saveState == .saving
+    }
+
+    /// Writes what was typed in the open note, also what is typed meanwhile. False when Notes did not take it.
+    private func saveBeforeLeaving() async -> Bool {
+        await flush()
+        while !holdsUnsavedText, let pending, pending.note.generation == open?.generation { await flush() }
+        return !holdsUnsavedText
+    }
+
+    /// Tries again to write the text Notes did not take; a draft Notes could not make is made again.
+    func retrySave() async {
+        guard holdsUnsavedText, let current = open else { return }
+        guard Self.isDraft(current.id) else { return await flush() }
+        guard creation == nil, let folderID = folderByID[current.id] else { return }
+        saveState = .saved
+        await create(current, in: folderID)
+    }
+
+    /// Drops the text Notes did not take: the note is read again as Notes has it, a draft is closed.
+    func discardUnsaved() async {
+        guard case .failed = saveState, let current = open else { return }
+        guard Self.isDraft(current.id) else { return await reloadOpenNote() }
+        folderByID[current.id] = nil
+        open = nil
+        saveState = .saved
     }
 
     private func requestLoad(for id: String) -> Int {
@@ -308,6 +350,11 @@ final class NotesStore: ObservableObject {
                 Self.log.info("A later open replaced this one")
                 return
             }
+            // What was typed in the note being left while this one was read is written before its editor goes.
+            if let replaced, replaced.id != id, open?.generation == replaced.generation {
+                guard await saveBeforeLeaving() else { return }
+                guard generation == latestRequest else { return }
+            }
             if let replaced, conflictArose(on: replaced, since: conflictsSeen) { return }
             if safety != .editable { Self.log.info("Note opened read only: \(String(describing: safety), privacy: .public)") }
             // Still unsettled after the last read (reads ran out, or a write landed while images loaded): what is
@@ -362,6 +409,8 @@ final class NotesStore: ObservableObject {
             }
             guard let task = saveTask else { return }
             await task.value
+            // Notes did not take it: asking again at once would only hold the reading up.
+            if holdsUnsavedText, pending?.note.id == id { return }
         }
     }
 
@@ -596,6 +645,11 @@ final class NotesStore: ObservableObject {
             guard isOpen() else { continue }
             if result == .saved {
                 saveState = pending == nil ? .saved : .pending
+            } else if case .failed = result {
+                saveState = result
+                // Kept to be tried again: at the next edit, on leaving the note, or when the user asks.
+                if pending == nil { pending = (note, document) }
+                return
             } else {
                 saveState = result
                 if pending?.note.generation == note.generation { pending = nil }
@@ -624,11 +678,14 @@ final class NotesStore: ObservableObject {
             let base = lastWritten[generation] ?? edited.openedAt
             if SaveGuard.decide(openedAt: base, currentModification: current) == .conflict { return .conflict }
             // No await between this check and the write: saves run one at a time.
-            guard writeCount[id, default: 0] == (loadStamp[generation] ?? -1) + ownWrites[generation, default: 0] else {
+            // This load's failed writes that the date just checked shows never happened are left out.
+            guard writeCount[id, default: 0] == (loadStamp[generation] ?? -1) + ownWrites[generation, default: 0]
+                + tellableWrites[generation, default: 0] else {
                 Self.log.error("Note was written from another load since this one read it")
                 return .conflict
             }
             let modified: Date
+            let began = Date()
             do {
                 modified = try await service.setBody(html, of: id)
             } catch NotesServiceError.notFound {
@@ -637,7 +694,8 @@ final class NotesStore: ObservableObject {
                 throw NotesServiceError.denied
             } catch {
                 // The write may or may not have happened: count it as someone else's, so no load writes over it.
-                noteWritten(id, by: nil)
+                noteWritten(id, by: nil, tried: generation)
+                if began.timeIntervalSince(base) >= 1 { tellableWrites[generation, default: 0] += 1 }
                 throw error
             }
             lastWritten[generation] = modified
@@ -658,11 +716,12 @@ final class NotesStore: ObservableObject {
     }
 
     /// Counts a write of `id`; `generation` nil when its outcome is unknown. An open load of the same note other
-    /// than the writer now shows stale text, so it is marked a conflict at once.
-    private func noteWritten(_ id: String, by generation: Int?) {
+    /// than the writer now shows stale text, so it is marked a conflict at once. `tried`: the load whose write had
+    /// the unknown outcome; its text is not stale, and stays to be tried again.
+    private func noteWritten(_ id: String, by generation: Int?, tried: Int? = nil) {
         writeCount[id, default: 0] += 1
         if let generation { ownWrites[generation, default: 0] += 1 }
-        if let open, open.id == id, open.generation != generation {
+        if let open, open.id == id, open.generation != generation ?? tried {
             saveState = .conflict
             if pending?.note.generation == open.generation {
                 pending = nil
@@ -723,9 +782,12 @@ final class NotesStore: ObservableObject {
     /// note's content, for instance after a conflict; its images come from the open note.
     ///
     /// The note opens at once as a draft and `opened` is called then (the page puts the caret in it); Notes makes the
-    /// note meanwhile, which may take seconds. Returns once Notes made it, or failed to.
+    /// note meanwhile, which may take seconds. Returns once Notes made it, or failed to. As in `openNote`, nothing is
+    /// made while the open note holds text Notes did not take, or when saving it ends in a conflict.
     func newNote(_ document: NoteDocument? = nil, in folderID: String? = nil, opened: (() -> Void)? = nil) async {
-        let imageFiles = open?.images ?? [:]  // the document's indexes are those of the load open now
+        let left = open
+        let seen = left.map { conflicts[$0.generation, default: 0] }
+        let imageFiles = left?.images ?? [:]  // the document's indexes are those of the load open now
         await flush()
         // Right after login Notes may be closed and nothing listed yet: it is started rather than nothing made.
         if folders.isEmpty { await refresh(launchingNotes: true) }
@@ -734,6 +796,8 @@ final class NotesStore: ObservableObject {
             Self.log.error("No folder to make a note in")
             return
         }
+        guard await saveBeforeLeaving() else { return }
+        if let left, conflictArose(on: left, since: seen) { return }
         let document = document ?? NoteDocument(blocks: [.paragraph([])])
         let draftID = Self.draftPrefix + UUID().uuidString
         let generation = requestLoad(for: draftID)
@@ -749,8 +813,13 @@ final class NotesStore: ObservableObject {
                         generation: generation)
         saveState = .saved
         opened?()
-        let task = Task { await finishCreating(draftID, generation: generation, document: document, files: imageFiles,
-                                               in: folder.id) }
+        if let draft = open { await create(draft, in: folder.id) }
+    }
+
+    /// Has Notes make the note `draft` stands for; `flush` waits for it.
+    private func create(_ draft: OpenNote, in folderID: String) async {
+        let task = Task { await finishCreating(draft.id, generation: draft.generation, document: draft.document,
+                                               files: draft.images, in: folderID) }
         creation = task
         await task.value
         if creation == task { creation = nil }

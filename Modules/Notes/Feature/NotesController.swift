@@ -215,6 +215,9 @@ public final class NotesController {
         return finished
     }
 
+    /// Whether the open note holds text Notes did not take, which quitting would lose.
+    public var hasUnsavedText: Bool { store.hasUnwrittenText }
+
     /// Hands the editor's last keystrokes to the store and waits until they are written.
     func flush() async {
         NoteEditorCoordinator.commitAll()

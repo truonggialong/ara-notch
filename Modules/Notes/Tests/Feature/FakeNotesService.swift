@@ -24,6 +24,7 @@ final class FakeNotesService: NotesService, @unchecked Sendable {
     private var modDelay: Duration = .zero
     private var makeDelay: Duration = .zero
     private var failAfterWrite = false
+    private var refuse = false
     private var failCreate = false
     private var failDelete = false
     /// Deleted notes, as Notes keeps them in Recently Deleted: they can be moved back.
@@ -46,6 +47,12 @@ final class FakeNotesService: NotesService, @unchecked Sendable {
     var nextSetBodyFailsAfterWriting: Bool {
         get { lock.withLock { failAfterWrite } }
         set { lock.withLock { failAfterWrite = newValue } }
+    }
+
+    /// While true, `setBody` writes nothing and reports a script error, as Notes does when it is busy.
+    var refusesWrites: Bool {
+        get { lock.withLock { refuse } }
+        set { lock.withLock { refuse = newValue } }
     }
 
     /// How long `modification` takes, to hold a save between its check and its write.
@@ -221,6 +228,7 @@ final class FakeNotesService: NotesService, @unchecked Sendable {
         if setBodyDelay > .zero { try await Task.sleep(for: setBodyDelay) }
         return try lock.withLock {
             guard contentByID[noteID] != nil else { throw NotesServiceError.notFound }
+            if refuse { throw NotesServiceError.script("Notes is busy (-1712)") }
             setBodyCount += 1
             lastBody = html
             pictures = Self.pictures(in: html)

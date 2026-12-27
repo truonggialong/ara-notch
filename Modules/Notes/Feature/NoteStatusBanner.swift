@@ -33,7 +33,7 @@ struct NoteStatusBanner: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(content.actions, id: \.self) { action in
-                    AraPillButton(L10n.string(action.titleKey)) { perform(action, open: open) }
+                    AraPillButton(L10n.string(action.titleKey), isDestructive: action == .discard) { perform(action, open: open) }
                 }
             }
             .padding(.horizontal, 10 * ui)
@@ -43,7 +43,7 @@ struct NoteStatusBanner: View {
     }
 
     enum Action: Hashable {
-        case reload, copyMine, copy, recreate, showInNotes
+        case reload, copyMine, copy, recreate, showInNotes, retry, discard
 
         var titleKey: String {
             switch self {
@@ -52,6 +52,8 @@ struct NoteStatusBanner: View {
             case .copy: "notes.banner.copy"
             case .recreate: "notes.banner.recreate"
             case .showInNotes: "notes.banner.showInNotes"
+            case .retry: "notes.banner.retry"
+            case .discard: "notes.banner.discard"
             }
         }
     }
@@ -68,8 +70,9 @@ struct NoteStatusBanner: View {
             return Content(message: L10n.string("notes.banner.conflict"), actions: [.reload, .copyMine])
         case .deleted:
             return Content(message: L10n.string("notes.banner.deleted"), actions: [.copy, .recreate])
-        case .failed(let message):
-            return Content(message: L10n.string("notes.banner.failed") + " " + message, actions: [.copy])
+        case .failed:
+            // Why is in the log: Notes' own words are in English and for programmers.
+            return Content(message: L10n.string("notes.banner.failed"), actions: [.retry, .copy, .discard])
         case .saved, .pending, .saving:
             guard case .readOnly(let reasons) = open.safety else { return nil }
             let why = reasons.map { L10n.string("notes.readOnly.\(key(of: $0))") }.joined(separator: ", ")
@@ -104,6 +107,10 @@ struct NoteStatusBanner: View {
             let text = document.plainText.replacingOccurrences(of: "\u{FFFC}", with: "")
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+        case .retry:
+            Task { await store.retrySave() }
+        case .discard:
+            Task { await store.discardUnsaved() }
         case .recreate:
             Task { await store.newNote(document) }
         case .showInNotes:

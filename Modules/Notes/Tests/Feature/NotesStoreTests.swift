@@ -512,6 +512,124 @@ private struct Harness {
         #expect(h.fake.setBodyCalls == 1)
     }
 
+    // MARK: Text Notes did not take
+
+    /// A note last changed a minute ago, open, whose edit Notes refused.
+    private func refusedEdit(_ h: Harness) async -> String {
+        let a = h.plainNote("A")
+        h.fake.touch(a, to: Date().addingTimeInterval(-60))
+        await h.store.openNote(a)
+        h.fake.refusesWrites = true
+        h.store.edit(generation: h.store.open?.generation, NoteDocument(blocks: [p("A"), p("typed")]))
+        return a
+    }
+
+    @Test func aNoteWhoseTextWasRefusedStaysOpenUntilItIsWritten() async throws {
+        let h = try await Harness()
+        let b = h.plainNote("B")
+        let a = await refusedEdit(h)
+        for _ in 0..<2 {  // asking again does not leave it either
+            await h.store.openNote(b)
+            #expect(h.store.open?.id == a)
+            #expect(h.store.open?.document.plainText.contains("typed") == true)
+            guard case .failed = h.store.saveState else { Issue.record("the failure is not shown"); return }
+            #expect(!h.store.isReloading)
+        }
+        await h.store.newNote()
+        #expect(h.store.open?.id == a)
+        #expect(h.fake.calls("create") == 0)
+
+        h.fake.refusesWrites = false
+        await h.store.openNote(b)
+        #expect(h.store.open?.id == b)
+        #expect(try await h.fake.content(of: a).html.contains("typed"))
+    }
+
+    @Test func tryingAgainWritesTheRefusedText() async throws {
+        let h = try await Harness()
+        let a = await refusedEdit(h)
+        await h.store.flush()
+        #expect(h.store.hasUnwrittenText)
+        h.fake.refusesWrites = false
+        await h.store.retrySave()
+        #expect(h.store.saveState == .saved)
+        #expect(!h.store.hasUnwrittenText)
+        #expect(try await h.fake.content(of: a).html.contains("typed"))
+    }
+
+    @Test func droppingTheRefusedTextShowsTheNoteAsNotesHasIt() async throws {
+        let h = try await Harness()
+        let a = await refusedEdit(h)
+        await h.store.flush()
+        await h.store.discardUnsaved()
+        #expect(h.store.open?.id == a)
+        #expect(h.store.open?.document.plainText.contains("typed") == false)
+        #expect(h.store.saveState == .saved)
+    }
+
+    /// Typed in A while B is being read, and refused: A stays.
+    @Test func textTypedWhileAnotherNoteOpensIsNotLostWhenRefused() async throws {
+        let h = try await Harness(debounce: .seconds(30))
+        let a = h.plainNote("A"), b = h.plainNote("B")
+        await h.store.openNote(a)
+        let generation = h.store.open?.generation
+        h.fake.setContentDelay(.milliseconds(80), for: b)
+        let opening = Task { await h.store.openNote(b) }
+        try await waitUntil("B is being read") { h.fake.calls("content:\(b)") == 1 }
+        h.fake.refusesWrites = true
+        h.store.edit(generation: generation, NoteDocument(blocks: [p("A"), p("typed late")]))
+        await opening.value
+        #expect(h.store.open?.id == a)
+        #expect(h.store.open?.document.plainText.contains("typed late") == true)
+    }
+
+    /// The write went through though Notes said otherwise: it is not written over, and the text stays on screen.
+    @Test func aRefusalThatWroteAfterAllEndsInAConflict() async throws {
+        let h = try await Harness()
+        let a = h.plainNote("A")
+        h.fake.touch(a, to: Date().addingTimeInterval(-60))
+        await h.store.openNote(a)
+        h.fake.nextSetBodyFailsAfterWriting = true
+        h.store.edit(generation: h.store.open?.generation, NoteDocument(blocks: [p("A"), p("one")]))
+        await h.store.flush()
+        await h.store.retrySave()
+        #expect(h.store.saveState == .conflict)
+        #expect(h.fake.setBodyCalls == 1)
+        #expect(h.store.open?.document.plainText.contains("one") == true)
+    }
+
+    @Test func aDraftNotesCouldNotMakeStaysAndCanBeMadeAgain() async throws {
+        let h = try await Harness()
+        let b = h.plainNote("B")
+        await h.store.refresh()
+        h.fake.createFails = true
+        h.fake.createDelay = .milliseconds(50)
+        let making = Task { await h.store.newNote() }
+        try await waitUntil("the note is being made") { h.fake.calls("create") == 1 }
+        h.store.edit(generation: h.store.open?.generation, NoteDocument(blocks: [p("kept")]))
+        await making.value
+        await h.store.openNote(b)
+        #expect(h.store.isDraft)
+        #expect(h.store.open?.document.plainText.contains("kept") == true)
+
+        await h.store.retrySave()
+        #expect(!h.store.isDraft)
+        #expect(h.store.saveState == .saved)
+        let made = try #require(h.store.open?.id)
+        #expect(try await h.fake.content(of: made).html.contains("kept"))
+    }
+
+    /// An empty draft holds nothing to lose.
+    @Test func anEmptyDraftNotesCouldNotMakeCanBeLeft() async throws {
+        let h = try await Harness()
+        let b = h.plainNote("B")
+        await h.store.refresh()
+        h.fake.createFails = true
+        await h.store.newNote()
+        await h.store.openNote(b)
+        #expect(h.store.open?.id == b)
+    }
+
     @Test func newImageIsEmbeddedOnSave() async throws {
         let h = try await Harness()
         let id = fakeOneImageNote(h)
