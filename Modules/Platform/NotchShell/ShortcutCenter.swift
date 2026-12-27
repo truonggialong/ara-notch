@@ -249,6 +249,25 @@ struct ShortcutRecorder: NSViewRepresentable {
             return super.resignFirstResponder()
         }
 
+        /// Every global shortcut is off while keys are recorded, so recording ends whenever the
+        /// keys go elsewhere: another window or app in front, the window closed, the page of
+        /// Settings changed. The window keeps its first responder through all but the last.
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            let center = NotificationCenter.default
+            for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification] {
+                if let window { center.removeObserver(self, name: name, object: window) }
+                if let newWindow {
+                    center.addObserver(self, selector: #selector(stopRecording), name: name, object: newWindow)
+                }
+            }
+            if newWindow == nil { isRecording = false }
+        }
+
+        @objc private func stopRecording() {
+            isRecording = false
+        }
+
         override func keyDown(with event: NSEvent) {
             guard isRecording else {
                 super.keyDown(with: event)
