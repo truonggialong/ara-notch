@@ -6,6 +6,11 @@ import WindowsCore
 /// Accessibility interface. macOS allows this only with Accessibility permission.
 @MainActor
 enum WindowMover {
+    /// How long another app may take to answer one question, and to change its window. The system
+    /// would wait six seconds, during which the notch does nothing when that app hangs.
+    static let askTimeout: Float = 0.25
+    private static let changeTimeout: Float = 1
+
     static var isTrusted: Bool {
         AXIsProcessTrusted()
     }
@@ -25,12 +30,15 @@ enum WindowMover {
             ?? SnapGeometry.displayIndex(for: appKitFrame, among: screens.map(\.frame)).map({ screens[$0] })
         else { return false }
 
+        AXUIElementSetMessagingTimeout(window, changeTimeout)
         let target = zone.frame(in: chosen.visibleFrame)
         let origin = SnapGeometry.topLeftOrigin(of: target, primaryScreenHeight: primaryHeight)
         // Size first, then position, then size again: a window pressed against a display edge
         // may refuse to grow until it has been moved.
         let sized = setSize(target.size, of: window)
         let moved = setPosition(origin, of: window)
+        // An app that answered neither is hanging: a third wait would only hold the notch up.
+        guard sized || moved else { return false }
         _ = setSize(target.size, of: window)
         return sized && moved
     }
@@ -44,11 +52,15 @@ enum WindowMover {
     private static func frontWindow() -> AXUIElement? {
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
         let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, askTimeout)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID()
         else { return nil }
-        return (value as! AXUIElement)
+        let window = value as! AXUIElement
+        // Each element has a timeout of its own.
+        AXUIElementSetMessagingTimeout(window, askTimeout)
+        return window
     }
 
     /// The window's frame with a top-left origin, as the Accessibility interface reports it.

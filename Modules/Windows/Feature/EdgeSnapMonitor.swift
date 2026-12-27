@@ -10,6 +10,8 @@ final class EdgeSnapMonitor {
     /// Where the front window was when the drag began; nil until the first drag event.
     private var startOrigin: CGPoint?
     private var isMovingWindow = false
+    /// The app being dragged did not answer in time; it is not asked again during this drag.
+    private var isUnresponsive = false
     private var lastCheck = Date.distantPast
     private var pending: (zone: SnapZone, screen: NSScreen)?
 
@@ -54,9 +56,12 @@ final class EdgeSnapMonitor {
     private func dragged() {
         // Asking another app where its window is takes a moment; a few times a second is plenty.
         let now = Date()
-        if !isMovingWindow, now.timeIntervalSince(lastCheck) > 0.08 {
+        if !isMovingWindow, !isUnresponsive, now.timeIntervalSince(lastCheck) > 0.08 {
             lastCheck = now
-            guard let origin = WindowMover.frontWindowOrigin() else { return }
+            guard let origin = WindowMover.frontWindowOrigin() else {
+                isUnresponsive = Date().timeIntervalSince(now) >= TimeInterval(WindowMover.askTimeout)
+                return
+            }
             if let startOrigin {
                 isMovingWindow = EdgeSnap.hasMoved(from: startOrigin, to: origin)
             } else {
@@ -82,6 +87,7 @@ final class EdgeSnapMonitor {
     private func reset() {
         startOrigin = nil
         isMovingWindow = false
+        isUnresponsive = false
         pending = nil
         lastCheck = .distantPast
         overlay?.orderOut(nil)
