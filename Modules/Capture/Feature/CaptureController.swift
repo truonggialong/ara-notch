@@ -13,14 +13,10 @@ public final class CaptureSettings: ObservableObject {
         didSet { store.shortcutEnabled = shortcutEnabled }
     }
 
-    /// macOS lets this app see other apps' windows.
-    @Published var hasPermission = false
-
     var onCapture: (() -> Void)?
     var onScrollCapture: (() -> Void)?
     var onCaptureText: (() -> Void)?
     var onPickColor: (() -> Void)?
-    var onOpenPrivacySettings: (() -> Void)?
 
     public init(store: CaptureSettingsStore) {
         self.store = store
@@ -40,7 +36,7 @@ public final class CaptureController {
     private var cancellables = Set<AnyCancellable>()
     /// Open editor windows, kept alive until they close.
     private var editors: [NSWindow: NSObjectProtocol] = [:]
-    private var isCapturing = false
+    private(set) var isCapturing = false
     private let pasteboard: NSPasteboard
     /// Kept while the system's colour loupe is on screen.
     private var colorSampler: NSColorSampler?
@@ -50,6 +46,8 @@ public final class CaptureController {
     public var onNotice: ((_ symbol: String, _ message: String) -> Void)?
     private let regionSelector = RegionSelector()
     private var scrollSession: ScrollCaptureSession?
+    /// Whether a capture may go ahead; tests put their own here.
+    var isAllowedToCapture: @MainActor () -> Bool = { ScreenPermission.check() }
 
     public init(settings: CaptureSettings, shortcuts: ShortcutCenter, pasteboard: NSPasteboard = .general) {
         self.settings = settings
@@ -59,16 +57,9 @@ public final class CaptureController {
         settings.onScrollCapture = { [weak self] in self?.captureScrolling() }
         settings.onCaptureText = { [weak self] in self?.captureText() }
         settings.onPickColor = { [weak self] in self?.pickColor() }
-        settings.onOpenPrivacySettings = {
-            let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-            if let url = URL(string: pane) {
-                NSWorkspace.shared.open(url)
-            }
-        }
     }
 
     public func start() {
-        settings.hasPermission = ScreenCapturer.hasPermission
         shortcuts.setHandler(.captureRegion) { [weak self] in self?.capture() }
         shortcuts.setHandler(.captureScrolling) { [weak self] in self?.captureScrolling() }
         shortcuts.setHandler(.captureText) { [weak self] in self?.captureText() }
@@ -84,12 +75,11 @@ public final class CaptureController {
 
     /// Lets the user pick a region of the screen, then opens it for annotating.
     public func capture() {
-        guard !isCapturing else { return }
+        guard !isCapturing, isAllowedToCapture() else { return }
         isCapturing = true
         ScreenCapturer.captureRegion { [weak self] image in
             guard let self else { return }
             self.isCapturing = false
-            self.settings.hasPermission = ScreenCapturer.hasPermission
             if let image {
                 self.openEditor(for: image)
             }
@@ -99,12 +89,11 @@ public final class CaptureController {
     /// Lets the user pick a region of the screen and copies the text in it, without opening
     /// the editor. The text is read on this Mac.
     public func captureText() {
-        guard !isCapturing else { return }
+        guard !isCapturing, isAllowedToCapture() else { return }
         isCapturing = true
         ScreenCapturer.captureRegion { [weak self] image in
             guard let self else { return }
             self.isCapturing = false
-            self.settings.hasPermission = ScreenCapturer.hasPermission
             guard let image else { return }
             self.onNotice?("text.viewfinder", L10n.string("capture.status.reading"))
             TextRecognizer.recognize(in: image) { [weak self] text in
@@ -166,7 +155,7 @@ public final class CaptureController {
     /// Lets the user drag out a region over a page, then scrolls that page and joins what
     /// passes through the region into one tall picture.
     public func captureScrolling() {
-        guard !isCapturing else { return }
+        guard !isCapturing, isAllowedToCapture() else { return }
         isCapturing = true
         regionSelector.select { [weak self] rect in
             guard let self else { return }
@@ -190,7 +179,6 @@ public final class CaptureController {
             guard let self else { return }
             self.scrollSession = nil
             self.isCapturing = false
-            self.settings.hasPermission = ScreenCapturer.hasPermission
             if let image {
                 self.openEditor(for: image)
             }

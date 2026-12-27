@@ -1,16 +1,48 @@
 import AppKit
 import CaptureCore
 import CoreImage
+import NotchShell
 import Vision
 
+/// macOS shows other apps' windows only when the user has allowed Screen Recording for this app;
+/// without it a capture holds the wallpaper alone, which looks like a broken tool.
+@MainActor
+enum ScreenPermission {
+    /// Whether macOS lets this app see other apps' windows.
+    static var isGranted: Bool { CGPreflightScreenCaptureAccess() }
+
+    /// True when a capture may go ahead. Without permission says what is missing and offers the
+    /// place to allow it. Capturing anyway stays possible: macOS may not tell a running app of a
+    /// permission given just now.
+    static func check() -> Bool {
+        guard !isGranted else { return true }
+        let alert = NSAlert()
+        alert.messageText = L10n.string("capture.permission.title")
+        alert.informativeText = L10n.string("capture.permission.detail")
+        alert.addButton(withTitle: L10n.string("capture.permission.open"))
+        alert.addButton(withTitle: L10n.string("capture.permission.cancel"))
+        alert.addButton(withTitle: L10n.string("capture.permission.anyway"))
+        NSApp.activate()
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            // Puts AraNotch in the list of the pane, where it can then be switched on.
+            CGRequestScreenCaptureAccess()
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                NSWorkspace.shared.open(url)
+            }
+            return false
+        case .alertThirdButtonReturn:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
 /// Takes a picture of a part of the screen with the system's own capture tool, which brings
-/// its own selection crosshair. macOS shows other apps' windows only when the user has
-/// allowed Screen Recording for this app.
+/// its own selection crosshair.
 @MainActor
 enum ScreenCapturer {
-    /// Whether macOS lets this app see other apps' windows.
-    static var hasPermission: Bool { CGPreflightScreenCaptureAccess() }
-
     /// Lets the user drag out a region (or press Space for a window). Answers on the main
     /// actor with the picture, or nil when the user pressed Escape.
     static func captureRegion(completion: @escaping @MainActor (CGImage?) -> Void) {
