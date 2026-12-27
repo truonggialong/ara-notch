@@ -77,9 +77,8 @@ struct ClipboardPanelView: View {
     @ViewBuilder
     private var list: some View {
         let items = model.pageItems
-        if items.isEmpty {
-            AraEmptyState(
-                icon: emptyListKey == "clipboard.noResults" ? .search : .clipboard, title: L10n.string(emptyListKey))
+        if let empty = model.emptyList {
+            AraEmptyState(icon: empty.icon, title: L10n.string(empty.titleKey))
                 .padding(.horizontal, 12)
         } else {
             ScrollViewReader { proxy in
@@ -146,12 +145,6 @@ struct ClipboardPanelView: View {
                     .opacity(isSelected ? 0.75 : 0.45)
             }
         }
-    }
-
-    private var emptyListKey: String {
-        if model.items.isEmpty { return "clipboard.empty.title" }
-        if model.selectedBoardID != nil, model.boardItems.isEmpty { return "clipboard.boards.empty.title" }
-        return "clipboard.noResults"
     }
 
     @ViewBuilder

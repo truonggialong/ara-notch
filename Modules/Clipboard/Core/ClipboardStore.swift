@@ -20,6 +20,8 @@ public enum ClipboardStoreError: Error, Equatable {
     case invalidPasscode
     case vaultAlreadyExists
     case vaultNotSetUp
+    /// A vault clip, or a file of it, that the vault's key does not open.
+    case unreadableClip
 }
 
 /// The clipboard history: rows in `clipboard.sqlite`, image data as files in `blobs/`.
@@ -55,6 +57,8 @@ public final class ClipboardStore {
     private let blobDirectory: URL
     /// The vault's data key; present only while the vault is unlocked. Never written to disk.
     var vaultKey: VaultKey?
+    /// Files written during the current `vaultChange`, taken away again when it fails.
+    var writtenBlobs: [String] = []
 
     /// - Parameter inMemory: keeps the database in memory (for tests); images still go to `directory`.
     public init(directory: URL, inMemory: Bool = false, maxItems: Int = 500) throws {
@@ -88,44 +92,46 @@ public final class ClipboardStore {
         }
     }
 
+    /// The whole upgrade is one step: stopped in the middle (a crash, a full disk) it leaves the
+    /// file as it was, and the next launch does it again.
     private func migrate() throws {
-        let version = try database.userVersion
-        guard version <= Self.schemaVersion else {
-            throw ClipboardStoreError.unsupportedSchema(version: version)
-        }
-        if version == 0 {
-            try createSchema()
-        } else {
-            // Upgrade one version at a time.
-            if version < 2 {
+        try database.transaction {
+            let version = try database.userVersion
+            guard version <= Self.schemaVersion else {
+                throw ClipboardStoreError.unsupportedSchema(version: version)
+            }
+            if version == 0 {
+                try createSchema()
+            } else {
                 // Version 2 added the rich-text columns.
-                try database.execute("ALTER TABLE items ADD COLUMN rtf_blob TEXT")
-                try database.execute("ALTER TABLE items ADD COLUMN html_blob TEXT")
-            }
-            if version < 3 {
+                try addColumn("rtf_blob", "TEXT", to: "items")
+                try addColumn("html_blob", "TEXT", to: "items")
                 // Version 3 added link previews.
-                try database.execute("ALTER TABLE items ADD COLUMN link_title TEXT")
-                try database.execute("ALTER TABLE items ADD COLUMN link_image_blob TEXT")
-                try database.execute("ALTER TABLE items ADD COLUMN link_checked_at REAL")
-            }
-            if version < 5 {
+                try addColumn("link_title", "TEXT", to: "items")
+                try addColumn("link_image_blob", "TEXT", to: "items")
+                try addColumn("link_checked_at", "REAL", to: "items")
                 // Version 5 added the vault: encrypted clips and locked boards.
-                try database.execute("ALTER TABLE items ADD COLUMN is_encrypted INTEGER NOT NULL DEFAULT 0")
-            }
-            if version < 6 {
+                try addColumn("is_encrypted", "INTEGER NOT NULL DEFAULT 0", to: "items")
                 // Version 6 added the user's title for a clip and the text read from an image.
-                try database.execute("ALTER TABLE items ADD COLUMN title TEXT")
-                try database.execute("ALTER TABLE items ADD COLUMN ocr_text TEXT")
+                try addColumn("title", "TEXT", to: "items")
+                try addColumn("ocr_text", "TEXT", to: "items")
             }
-            if version == 4 {
-                // Boards exist since version 4; older stores get the column when the table is created below.
-                try database.execute("ALTER TABLE boards ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0")
-            }
+            // Version 4 added boards and version 5 the vault; creating them is harmless on a fresh store too.
+            try createBoardTables()
+            try addColumn("is_locked", "INTEGER NOT NULL DEFAULT 0", to: "boards")
+            try createVaultTable()
+            try database.setUserVersion(Self.schemaVersion)
         }
-        // Version 4 added boards and version 5 the vault; creating them is harmless on a fresh store too.
-        try createBoardTables()
-        try createVaultTable()
-        try database.setUserVersion(Self.schemaVersion)
+        removeQueuedBlobs()
+    }
+
+    /// Adds the column unless the table has it: versions before 1.1.1 upgraded in separate steps,
+    /// so a file may carry some of the columns under its old version number.
+    private func addColumn(_ name: String, _ type: String, to table: String) throws {
+        // All three are literals from `migrate`, never user input.
+        let columns = try database.query("PRAGMA table_info(\(table))").compactMap { $0[1].string }
+        guard !columns.contains(name) else { return }
+        try database.execute("ALTER TABLE \(table) ADD COLUMN \(name) \(type)")
     }
 
     private func createSchema() throws {
@@ -286,9 +292,10 @@ public final class ClipboardStore {
     }
 
     /// Records the outcome of a preview fetch for a link. An empty outcome is recorded too, so
-    /// the link is not fetched again. Does nothing when the item no longer exists.
+    /// the link is not fetched again. Does nothing when the item no longer exists, or went into the
+    /// vault while the preview was fetched: a vault clip takes nothing in the clear.
     public func setLinkPreview(id: Int64, title: String?, imageData: Data?, at date: Date) throws {
-        guard let hash = try database.query("SELECT content_hash FROM items WHERE id = ?", [.integer(id)])
+        guard let hash = try database.query("SELECT content_hash FROM items WHERE id = ? AND is_encrypted = 0", [.integer(id)])
             .first?.first?.string
         else { return }
 
@@ -300,15 +307,17 @@ public final class ClipboardStore {
             }
         }
         try database.execute(
-            "UPDATE items SET link_title = ?, link_image_blob = ?, link_checked_at = ? WHERE id = ?",
+            "UPDATE items SET link_title = ?, link_image_blob = ?, link_checked_at = ? WHERE id = ? AND is_encrypted = 0",
             [Self.optional(title), Self.optional(imageName), .real(date.timeIntervalSince1970), .integer(id)])
     }
 
-    /// Gives the clip a name, or takes it away when the name is empty.
+    /// Gives the clip a name, or takes it away when the name is empty. A vault clip's name is
+    /// stored encrypted, which needs the vault unlocked.
     public func setTitle(id: Int64, title: String?) throws {
         let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        try database.execute(
-            "UPDATE items SET title = ? WHERE id = ?", [trimmed.isEmpty ? .null : .text(trimmed), .integer(id)])
+        guard let item = try storedItem(id: id) else { return }
+        let stored = trimmed.isEmpty ? nil : item.isEncrypted ? try sealedText(trimmed) : trimmed
+        try database.execute("UPDATE items SET title = ? WHERE id = ?", [Self.optional(stored), .integer(id)])
     }
 
     /// Changes the text of a text, link or colour clip. The clip keeps its place on boards, its
@@ -346,9 +355,11 @@ public final class ClipboardStore {
     }
 
     /// Keeps the text read from an image clip. Empty text is kept too: it says the image was
-    /// read and holds none, so it is not read again.
+    /// read and holds none, so it is not read again. Does nothing for a clip that went into the
+    /// vault while it was read.
     public func setRecognizedText(id: Int64, text: String) throws {
-        try database.execute("UPDATE items SET ocr_text = ? WHERE id = ?", [.text(text), .integer(id)])
+        try database.execute(
+            "UPDATE items SET ocr_text = ? WHERE id = ? AND is_encrypted = 0", [.text(text), .integer(id)])
     }
 
     /// Image clips whose text was not read yet, newest first. Vault clips are left alone.
@@ -499,7 +510,7 @@ public final class ClipboardStore {
         try? FileManager.default.removeItem(at: blobURL(name))
     }
 
-    private static func optional(_ string: String?) -> SQLiteValue {
+    static func optional(_ string: String?) -> SQLiteValue {
         string.map(SQLiteValue.text) ?? .null
     }
 

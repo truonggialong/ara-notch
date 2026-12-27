@@ -1,6 +1,7 @@
 import AppKit
 import ClipboardCore
 import Combine
+import NotchShell
 
 /// State the clipboard page and the floating panel render from. Owned by `ClipboardController`.
 @MainActor
@@ -187,6 +188,44 @@ final class ClipboardViewModel: ObservableObject {
     static func canTransform(_ item: ClipItem) -> Bool {
         (item.kind == .text || item.kind == .link) && !item.isEncrypted
     }
+
+    /// What an empty list says. The chosen board comes first: a locked board's clips are not in
+    /// the plain history, so an empty history says nothing about it.
+    enum EmptyList: Equatable {
+        case history, board, noResults
+
+        var titleKey: String {
+            switch self {
+            case .history: "clipboard.empty.title"
+            case .board: "clipboard.boards.empty.title"
+            case .noResults: "clipboard.noResults"
+            }
+        }
+
+        var detailKey: String? {
+            switch self {
+            case .history: "clipboard.empty.body"
+            case .board: "clipboard.boards.empty.body"
+            case .noResults: nil
+            }
+        }
+
+        var icon: AraIcon {
+            switch self {
+            case .history: .clipboard
+            case .board: .pin
+            case .noResults: .search
+            }
+        }
+    }
+
+    /// Why the page and the panel list nothing; nil while they list something.
+    var emptyList: EmptyList? {
+        guard pageItems.isEmpty else { return nil }
+        if selectedBoardID != nil { return boardItems.isEmpty ? .board : .noResults }
+        return items.isEmpty ? .history : .noResults
+    }
+
     var thumbnail: ((ClipItem) -> NSImage?)?
     /// The larger copy of a picture, for the large preview.
     var previewImage: ((ClipItem) -> NSImage?)?

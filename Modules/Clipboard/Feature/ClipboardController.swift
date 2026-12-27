@@ -159,7 +159,9 @@ public final class ClipboardController {
         viewModel.onSelectBoard = { [weak self] id in self?.selectBoard(id: id) }
         viewModel.onBeginNewBoard = { [weak self] in self?.beginNewBoard() }
         viewModel.onEditBoard = { [weak self] board in self?.beginEditing(board) }
-        viewModel.onDeleteBoard = { [weak self] board in self?.perform { try $0.deleteBoard(id: board.id) } }
+        viewModel.onDeleteBoard = { [weak self] board in
+            self?.perform(isVaultChange: board.isLocked) { try $0.deleteBoard(id: board.id) }
+        }
         viewModel.onCommitDraft = { [weak self] in self?.commitBoardDraft() }
         viewModel.onCancelDraft = { [weak self] in self?.viewModel.boardDraft = nil }
         viewModel.onTogglePin = { [weak self] item, board in self?.togglePin(item, board) }
@@ -484,7 +486,7 @@ public final class ClipboardController {
     private func toggleLock(of board: ClipBoard) {
         switch (board.isLocked, viewModel.vaultState) {
         case (_, .unlocked):
-            perform { try $0.setBoardLocked(id: board.id, !board.isLocked) }
+            perform(isVaultChange: true) { try $0.setBoardLocked(id: board.id, !board.isLocked) }
         case (false, .notSetUp):
             askForPasscode(.createAndLock(boardID: board.id))
         case (false, .locked):
@@ -544,6 +546,7 @@ public final class ClipboardController {
         } catch {
             log.error("vault operation failed: \(String(describing: error), privacy: .public)")
             viewModel.passcodePrompt = nil
+            announceVaultFailure(error)
             reload()
         }
     }
@@ -614,7 +617,7 @@ public final class ClipboardController {
             return
         }
         if viewModel.isPinned(item, to: board) {
-            perform { try $0.unpin(itemID: item.id, fromBoard: board.id) }
+            perform(isVaultChange: board.isLocked) { try $0.unpin(itemID: item.id, fromBoard: board.id) }
         } else {
             perform { try $0.pin(itemID: item.id, toBoard: board.id, at: Date()) }
         }
@@ -1503,14 +1506,31 @@ public final class ClipboardController {
     // MARK: - Store access
 
     /// Runs a store operation and refreshes the page. A failure is logged, never fatal.
-    private func perform(_ operation: (ClipboardStore) throws -> Void) {
+    private func perform(isVaultChange: Bool = false, _ operation: (ClipboardStore) throws -> Void) {
         guard let store else { return }
         do {
             try operation(store)
         } catch {
             log.error("clipboard history error: \(String(describing: error), privacy: .public)")
+            if isVaultChange { announceVaultFailure(error) }
         }
         reload()
+    }
+
+    /// Locking a board, or taking its lock off, is all or nothing: when it fails the clips are as
+    /// they were, and the user is told so rather than left to notice the lock did not change.
+    private func announceVaultFailure(_ error: Error) {
+        let key = error as? ClipboardStoreError == .unreadableClip
+            ? "clipboard.vault.error.unreadable" : "clipboard.vault.error.failed"
+        announce(symbol: "exclamationmark.triangle.fill", L10n.string(key), duration: 5)
+    }
+
+    /// A clip that cannot be decrypted says so where its name would be.
+    private static func named(_ item: ClipItem) -> ClipItem {
+        guard item.isUnreadable else { return item }
+        var item = item
+        item.title = L10n.string("clipboard.vault.unreadable")
+        return item
     }
 
     private func reload() {
@@ -1530,7 +1550,7 @@ public final class ClipboardController {
                 }
             }
             viewModel.boardItems = try viewModel.selectedBoardID
-                .map { try store.items(inBoard: $0).filter { !hidden.contains($0.id) } } ?? []
+                .map { try store.items(inBoard: $0).filter { !hidden.contains($0.id) }.map(Self.named) } ?? []
         } catch {
             log.error("cannot read clipboard history: \(String(describing: error), privacy: .public)")
         }

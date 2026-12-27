@@ -90,6 +90,8 @@ public struct ClipItem: Identifiable, Equatable, Sendable {
     /// Text read from an image clip; empty when the image was read and holds none, nil when
     /// it was not read yet.
     public var recognizedText: String?
+    /// A vault clip whose content could not be decrypted: it can be listed and deleted, not used.
+    public let isUnreadable: Bool
 
     public init(
         id: Int64, kind: ClipKind, text: String, blobName: String?,
@@ -97,7 +99,7 @@ public struct ClipItem: Identifiable, Equatable, Sendable {
         linkTitle: String? = nil, linkImageBlobName: String? = nil, linkCheckedAt: Date? = nil,
         isEncrypted: Bool = false, source: ClipSource,
         createdAt: Date, lastUsedAt: Date, byteSize: Int,
-        title: String? = nil, recognizedText: String? = nil
+        title: String? = nil, recognizedText: String? = nil, isUnreadable: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -115,6 +117,19 @@ public struct ClipItem: Identifiable, Equatable, Sendable {
         self.byteSize = byteSize
         self.title = title
         self.recognizedText = recognizedText
+        self.isUnreadable = isUnreadable
+    }
+
+    /// The clip with nothing of its content, for one that could not be decrypted.
+    var unreadable: ClipItem {
+        ClipItem(
+            id: id, kind: kind, text: "", blobName: nil, isEncrypted: isEncrypted, source: source,
+            createdAt: createdAt, lastUsedAt: lastUsedAt, byteSize: byteSize, isUnreadable: true)
+    }
+
+    /// The files the store keeps for the clip.
+    var blobNames: [String] {
+        [blobName, rtfBlobName, htmlBlobName, linkImageBlobName].compactMap { $0 }
     }
 
     /// Whether the clip's text can be edited: text, links and colours outside the vault.

@@ -58,6 +58,7 @@ enum PasteboardWriter {
     static func write(
         _ item: ClipItem, imageData: Data?, rich: ClipRichData? = nil, to pasteboard: NSPasteboard
     ) -> Bool {
+        guard !item.isUnreadable else { return false }
         switch item.kind {
         case .image:
             guard let imageData else { return false }

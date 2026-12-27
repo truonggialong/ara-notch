@@ -38,6 +38,14 @@ final class LibraryModel: ObservableObject {
         return filter.items(from: model.sortOrder.sorted(model.items), membership: model.membership, search: search)
     }
 
+    /// What the window says when it lists nothing.
+    func emptyList(of model: ClipboardViewModel) -> ClipboardViewModel.EmptyList {
+        if case .board(let id) = filter, let board = model.boards.first(where: { $0.id == id }) {
+            return board.itemCount == 0 ? .board : .noResults
+        }
+        return model.items.isEmpty ? .history : .noResults
+    }
+
     /// The locked board chosen while the vault is closed, if any.
     func lockedBoard(of model: ClipboardViewModel) -> ClipBoard? {
         guard case .board(let id) = filter, model.vaultState != .unlocked else { return nil }
@@ -232,10 +240,9 @@ struct LibraryView: View {
         if let board = library.lockedBoard(of: model) {
             lockedBoardView(board)
         } else if items.isEmpty {
+            let empty = library.emptyList(of: model)
             AraEmptyState(
-                icon: model.items.isEmpty ? .clipboard : .search,
-                title: L10n.string(model.items.isEmpty ? "clipboard.empty.title" : "clipboard.noResults"),
-                detail: model.items.isEmpty ? L10n.string("clipboard.empty.body") : nil)
+                icon: empty.icon, title: L10n.string(empty.titleKey), detail: empty.detailKey.map { L10n.string($0) })
         } else {
             ScrollView {
                 switch library.layout {

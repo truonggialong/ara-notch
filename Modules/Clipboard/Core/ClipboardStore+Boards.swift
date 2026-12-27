@@ -64,11 +64,13 @@ extension ClipboardStore {
     /// Deletes the board. Its clips stay in the history, where the usual limit applies again.
     /// A locked board needs the vault unlocked, so its clips can be decrypted back.
     public func deleteBoard(id: Int64) throws {
-        if try isBoardLocked(id) {
-            try releaseVaultItems(ofBoard: id)
+        try vaultChange {
+            if try isBoardLocked(id) {
+                try releaseVaultItems(ofBoard: id)
+            }
+            try database.execute("DELETE FROM board_items WHERE board_id = ?", [.integer(id)])
+            try database.execute("DELETE FROM boards WHERE id = ?", [.integer(id)])
         }
-        try database.execute("DELETE FROM board_items WHERE board_id = ?", [.integer(id)])
-        try database.execute("DELETE FROM boards WHERE id = ?", [.integer(id)])
         try prune()
     }
 
@@ -110,21 +112,23 @@ extension ClipboardStore {
             .first?.first?.int64 ?? 0
         guard count < Int64(Self.maxItemsPerBoard) else { throw ClipboardStoreError.boardFull }
 
-        if isLocked, !item.isEncrypted {
-            try encrypt(item)
+        try vaultChange {
+            // Moving into the vault may join the clip with one already there.
+            let pinnedID = isLocked && !item.isEncrypted ? try encrypt(item) : itemID
+            try database.execute(
+                "INSERT OR IGNORE INTO board_items (board_id, item_id, pinned_at) VALUES (?, ?, ?)",
+                [.integer(boardID), .integer(pinnedID), .real(date.timeIntervalSince1970)])
         }
-
-        try database.execute(
-            "INSERT INTO board_items (board_id, item_id, pinned_at) VALUES (?, ?, ?)",
-            [.integer(boardID), .integer(itemID), .real(date.timeIntervalSince1970)])
     }
 
     /// Unpins the clip. If it is on no other board, the history limit applies to it again.
     public func unpin(itemID: Int64, fromBoard boardID: Int64) throws {
         if try isBoardLocked(boardID), vaultKey == nil { throw ClipboardStoreError.vaultLocked }
-        try database.execute(
-            "DELETE FROM board_items WHERE board_id = ? AND item_id = ?", [.integer(boardID), .integer(itemID)])
-        try releaseFromVaultIfUnheld(itemID: itemID)
+        try vaultChange {
+            try database.execute(
+                "DELETE FROM board_items WHERE board_id = ? AND item_id = ?", [.integer(boardID), .integer(itemID)])
+            try releaseFromVaultIfUnheld(itemID: itemID)
+        }
         try prune()
     }
 
@@ -150,12 +154,13 @@ extension ClipboardStore {
         }
     }
 
-    /// The board's clips, most recently pinned first.
+    /// The board's clips, most recently pinned first. A vault clip that cannot be decrypted is
+    /// listed as unreadable, so it does not take the rest of the board with it.
     public func items(inBoard boardID: Int64) throws -> [ClipItem] {
         let isLocked = try isBoardLocked(boardID)
         if isLocked, vaultKey == nil { throw ClipboardStoreError.vaultLocked }
         let stored = try storedItems(inBoard: boardID)
-        return isLocked ? try stored.map(decrypted) : stored
+        return isLocked ? stored.map { (try? decrypted($0)) ?? $0.unreadable } : stored
     }
 
     /// The board's rows as stored; vault clips still carry ciphertext.

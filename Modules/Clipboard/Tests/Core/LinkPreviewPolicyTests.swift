@@ -10,6 +10,9 @@ import Testing
         "https://vnexpress.net/tin-tuc/abc-123.html",
         "http://example.com:80/",
         "https://example.com/authors/nguyen-van-a",
+        "https://example.com/lightroom-presets", "https://example.com/keyboards?keyword=qwerty",
+        "https://example.com/tokenization-explained", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://example.com/MacBookPro?userId=5",
     ])
     func ordinaryPagesMayBeFetched(_ string: String) throws {
         #expect(LinkPreviewPolicy.shouldFetch(try #require(URL(string: string))))
@@ -39,6 +42,9 @@ import Testing
         "https://example.com/reset-password", "https://example.com/auth/callback",
         "https://example.com/invite/xyz", "https://example.com/users/5/delete",
         "https://example.com/magic-link/abc", "https://example.com/LOGIN",
+        "https://example.com/resetpassword/abc", "https://example.com/verifyEmail/abc",
+        "https://example.com/VerifyEmailAddress", "https://example.com/passwordreset",
+        "https://hooks.slack.com/services/T0/B0/x", "https://chat.whatsapp.com/abc",
     ])
     func actionLookingPathsAreBlocked(_ string: String) throws {
         #expect(!LinkPreviewPolicy.shouldFetch(try #require(URL(string: string))))
@@ -48,6 +54,9 @@ import Testing
         "https://example.com/a?token=abc", "https://example.com/a?access_TOKEN=abc",
         "https://example.com/a?sig=1", "https://example.com/a?x=1&session_id=9",
         "https://example.com/a?otp=123456", "https://example.com/a?api_key=k",
+        "https://example.com/a?accessToken=1", "https://example.com/a?resetToken=1",
+        "https://example.com/a?authkey=1", "https://example.com/a?pwd=1", "https://example.com/a?APIKey=1",
+        "https://example.com/a?accesstoken=1", "https://example.com/a?confirmEmail=1",
     ])
     func secretLookingQueriesAreBlocked(_ string: String) throws {
         #expect(!LinkPreviewPolicy.shouldFetch(try #require(URL(string: string))))

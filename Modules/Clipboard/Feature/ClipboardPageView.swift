@@ -110,16 +110,9 @@ struct ClipboardPageView: View {
     private var content: some View {
         if let error = model.storeError {
             message(title: L10n.string("clipboard.error.title"), body: error, icon: .warning)
-        } else if model.items.isEmpty {
+        } else if let empty = model.emptyList {
             message(
-                title: L10n.string("clipboard.empty.title"),
-                body: L10n.string("clipboard.empty.body"))
-        } else if model.selectedBoardID != nil, model.boardItems.isEmpty {
-            message(
-                title: L10n.string("clipboard.boards.empty.title"),
-                body: L10n.string("clipboard.boards.empty.body"), icon: .pin)
-        } else if model.pageItems.isEmpty {
-            message(title: L10n.string("clipboard.noResults"), body: nil, icon: .search)
+                title: L10n.string(empty.titleKey), body: empty.detailKey.map { L10n.string($0) }, icon: empty.icon)
         } else {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -168,7 +161,7 @@ struct ClipboardPageView: View {
             }
     }
 
-    private func message(title: String, body: String?, icon: AraIcon = .clipboard) -> some View {
+    private func message(title: String, body: String?, icon: AraIcon) -> some View {
         AraEmptyState(icon: icon, title: title, detail: body)
     }
 }
