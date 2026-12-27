@@ -105,9 +105,17 @@ public final class CalendarController {
 
     private let settings: CalendarSettings
     private let notch: NotchController
-    private let viewModel = CalendarViewModel()
+    let viewModel = CalendarViewModel()
     /// Made on first use, so an app that never shows the calendar never touches the store.
     private lazy var source = AgendaSource()
+    /// Write a new event and a new reminder; nil when done. Tests put their own here, so the
+    /// real calendars are left alone.
+    lazy var writeEvent: (EventDraft, (start: Date, end: Date)) -> ReminderFailure? = { [unowned self] draft, interval in
+        source.createEvent(title: draft.trimmedTitle, start: interval.start, end: interval.end, isAllDay: draft.isAllDay)
+    }
+    lazy var writeReminder: (_ title: String, _ due: Date?) -> ReminderFailure? = { [unowned self] title, due in
+        source.createReminder(title: title, notes: nil, due: due)
+    }
     private var planner: MeetingAlertPlanner
     private var events: [AgendaEvent] = []
     private var allReminders: [AgendaReminder] = []
@@ -351,7 +359,7 @@ public final class CalendarController {
         }
         switch AgendaSource.access(to: .reminder) {
         case .granted:
-            completion(source.createReminder(title: title, notes: notes, due: due))
+            completion(source.createReminder(title: title, notes: notes, due: due) == nil)
             reload()
         case .undetermined:
             source.requestAccess(to: .reminder) { [weak self] granted in
@@ -359,7 +367,7 @@ public final class CalendarController {
                     completion(false)
                     return
                 }
-                completion(self.source.createReminder(title: title, notes: notes, due: due))
+                completion(self.source.createReminder(title: title, notes: notes, due: due) == nil)
                 self.reload()
             }
         case .denied:
@@ -378,6 +386,11 @@ public final class CalendarController {
             return
         }
         let due = viewModel.reminderDue
+        // What was typed stays in the row until the reminder is really made.
+        if !isSimulated, let failure = writeReminder(title, due) {
+            announce(failure, doing: .save)
+            return
+        }
         viewModel.reminderDraft = ""
         viewModel.reminderDue = nil
         if isSimulated {
@@ -386,11 +399,7 @@ public final class CalendarController {
             viewModel.reminders = allReminders
             return
         }
-        if source.createReminder(title: title, notes: nil, due: due) {
-            AraHaptics.play(.tap)
-        } else {
-            NSSound.beep()
-        }
+        AraHaptics.play(.tap)
         reload()
     }
 
@@ -441,6 +450,11 @@ public final class CalendarController {
             viewModel.eventDraft = nil
             return
         }
+        // What was typed stays in the row until the event is really made.
+        if !isSimulated, let failure = writeEvent(draft, interval) {
+            announce(failure, doing: .save, isEvent: true)
+            return
+        }
         viewModel.eventDraft = nil
         // The page goes to the day the event was put on, so it is seen there.
         if !Calendar.current.isDate(draft.day, inSameDayAs: viewModel.selectedDay ?? Date()) {
@@ -454,11 +468,7 @@ public final class CalendarController {
             tick()
             return
         }
-        if source.createEvent(title: draft.trimmedTitle, start: interval.start, end: interval.end, isAllDay: draft.isAllDay) {
-            AraHaptics.play(.tap)
-        } else {
-            NSSound.beep()
-        }
+        AraHaptics.play(.tap)
         reload()
     }
 
@@ -878,12 +888,13 @@ public final class CalendarController {
         case save, delete, complete, reopen
     }
 
-    /// Says why a change to a reminder did not go through.
-    private func announce(_ failure: ReminderFailure, doing action: ReminderAction) {
+    /// Says why a change to a reminder, or adding one or an event, did not go through.
+    private func announce(_ failure: ReminderFailure, doing action: ReminderAction, isEvent: Bool = false) {
         let reason = switch failure {
-        case .noAccess: L10n.string("calendar.failed.noAccess")
+        case .noAccess: L10n.string(isEvent ? "calendar.failed.noEventAccess" : "calendar.failed.noAccess")
         case .gone: L10n.string("calendar.failed.gone")
         case .readOnly: L10n.string("calendar.failed.readOnly")
+        case .noDefaultList: L10n.string(isEvent ? "calendar.failed.noCalendar" : "calendar.failed.noList")
         case .system(let message): message
         }
         showNotice(

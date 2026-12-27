@@ -1,0 +1,40 @@
+import CalendarCore
+import Foundation
+import NotchCore
+import NotchShell
+import Testing
+@testable import CalendarFeature
+
+/// Adding an event or a reminder that cannot be saved. Nothing here reaches the real calendars.
+@MainActor
+@Suite struct AddingFailureTests {
+    private func makeController() -> CalendarController {
+        let notch = NotchController(
+            settings: ShellSettings(store: ShellSettingsStore(defaults: InMemoryDefaults())),
+            shortcuts: ShortcutCenter(store: ShortcutStore(defaults: InMemoryDefaults())))
+        return CalendarController(
+            settings: CalendarSettings(store: CalendarSettingsStore(defaults: InMemoryDefaults())), notch: notch)
+    }
+
+    @Test func anEventThatCannotBeSavedStaysInItsRow() throws {
+        let controller = makeController()
+        controller.writeEvent = { _, _ in .noAccess }
+        let draft = EventDraft(title: "Họp nhóm", day: Date(), startMinutes: 600)
+        controller.viewModel.eventDraft = draft
+        controller.viewModel.onAddEvent?(draft)
+        #expect(controller.viewModel.eventDraft == draft)
+        #expect(controller.viewModel.pageNotice != nil)
+    }
+
+    @Test func aReminderThatCannotBeSavedStaysInItsRow() {
+        let controller = makeController()
+        let due = Date(timeIntervalSince1970: 1_800_000_000)
+        controller.writeReminder = { _, _ in .noDefaultList }
+        controller.viewModel.reminderDraft = "Gọi cho Lan"
+        controller.viewModel.reminderDue = due
+        controller.viewModel.onAddReminder?("Gọi cho Lan")
+        #expect(controller.viewModel.reminderDraft == "Gọi cho Lan")
+        #expect(controller.viewModel.reminderDue == due)
+        #expect(controller.viewModel.pageNotice != nil)
+    }
+}

@@ -48,7 +48,7 @@ Lịch và Lời nhắc (chỉ hỏi từ trang Lịch).
 ## Test
 
 - Chạy: `Scripts/test-module.sh Calendar`, rồi `Scripts/test.sh`.
-- Bộ test: `Modules/Calendar/Tests/Core/`
+- Bộ test: `Modules/Calendar/Tests/Core/`, `Modules/Calendar/Tests/Feature/`
 
 ## Tệp
 
@@ -97,3 +97,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — cỡ riêng 544 × 240 (vẫn cao thêm theo ngày); danh sách giờ mờ ở mép — thử tay bằng ảnh chụp.
 - 2026-11-16 — N1: đếm ngược tới cuộc họp cạnh notch đóng (chấm màu lịch, giờ họp, số phút còn lại), từ 15/30/60/120 phút trước, mặc định 60 (`MeetingCountdown`, khoá `calendar.countdownMinutes`, Cài đặt › Thông báo); thứ nằm yên id `calendar.countdown`, ưu tiên 2 — `AgendaTests`, thử bằng `--simulate-agenda`.
 - 2026-11-16 — sắp họp và đếm ngược: lịch có đồng hồ, giờ họp, tên cuộc họp; đã xong lời nhắc: dấu xong và "Hoàn tác" ở notch đóng (`showNotice(closed:)`); lỗi lời nhắc dùng biểu tượng mới — thử tay với lịch giả lập.
+- 2026-12-27 — thêm sự kiện hay lời nhắc không lưu được thì chữ vừa gõ mất, chỉ có tiếng bíp. Sửa: hàng đang gõ chỉ đóng khi đã lưu, và trang nói lý do (`ReminderFailure`, thêm `noDefaultList`) — `AddingFailureTests` (bộ test mới `CalendarFeatureTests`).

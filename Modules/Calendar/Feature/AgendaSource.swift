@@ -125,10 +125,10 @@ final class AgendaSource {
         }
     }
 
-    /// Adds an event to the user's default calendar. Returns false without access to the
-    /// calendars, without a calendar to write to, or when the save fails.
-    func createEvent(title: String, start: Date, end: Date, isAllDay: Bool) -> Bool {
-        guard Self.access(to: .event) == .granted, let calendar = store.defaultCalendarForNewEvents else { return false }
+    /// Adds an event to the user's default calendar. Nil when done, otherwise why not.
+    func createEvent(title: String, start: Date, end: Date, isAllDay: Bool) -> ReminderFailure? {
+        guard Self.access(to: .event) == .granted else { return .noAccess }
+        guard let calendar = store.defaultCalendarForNewEvents else { return .noDefaultList }
         let event = EKEvent(eventStore: store)
         event.calendar = calendar
         event.title = title
@@ -136,19 +136,15 @@ final class AgendaSource {
         // An all-day event ends on its own day for the calendar store, not at the next midnight.
         event.endDate = isAllDay ? start : end
         event.isAllDay = isAllDay
-        do {
-            try store.save(event, span: .thisEvent, commit: true)
-            return true
-        } catch {
-            return false
-        }
+        return commit { try store.save(event, span: .thisEvent, commit: true) }
     }
 
     /// Adds a reminder with an alert at its due time to the user's default Reminders list.
-    /// Returns false without access to Reminders, or when the save fails.
+    /// Nil when done, otherwise why not.
     /// - Parameter due: when to remind; nil makes a reminder without a time.
-    func createReminder(title: String, notes: String?, due: Date?) -> Bool {
-        guard Self.access(to: .reminder) == .granted, let list = store.defaultCalendarForNewReminders() else { return false }
+    func createReminder(title: String, notes: String?, due: Date?) -> ReminderFailure? {
+        guard Self.access(to: .reminder) == .granted else { return .noAccess }
+        guard let list = store.defaultCalendarForNewReminders() else { return .noDefaultList }
         let reminder = EKReminder(eventStore: store)
         reminder.calendar = list
         reminder.title = title
@@ -157,12 +153,7 @@ final class AgendaSource {
             reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
             reminder.addAlarm(EKAlarm(absoluteDate: due))
         }
-        do {
-            try store.save(reminder, commit: true)
-            return true
-        } catch {
-            return false
-        }
+        return commit { try store.save(reminder, commit: true) }
     }
 
     /// Makes a reminder and takes it away again at once; says whether both worked. For checking
