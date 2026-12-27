@@ -32,7 +32,7 @@ Notes nối ở `AppDelegate`: trang đăng ký sau trang Lịch, `makePageSetti
 ## Ghi chú cho người sửa
 
 - Thêm một tính năng mới: tạo `<X>Core`/`<X>Feature`, khai báo trong `Package.swift`, rồi nối ở `AppDelegate.applicationDidFinishLaunching` (tạo controller, `register(page:)`, ô Tổng quan qua `overview.setTiles`, phần Cài đặt qua `SettingsTab`).
-- Tham số kiểm chứng: `App/Sources/LaunchArguments.swift`. Chạy app bằng `open`, không chạy thẳng tệp trong `Contents/MacOS`.
+- Tham số kiểm chứng: `App/Sources/LaunchArguments.swift`, chỉ có ở bản debug (`Scripts/build-app.sh debug`). Mở một bản thử làm mục "mở khi đăng nhập" trỏ sang bản đó (`LoginItem.init`), kể cả với `--data-dir`; mở lại bản trong /Applications để trả về. Chạy app bằng `open`, không chạy thẳng tệp trong `Contents/MacOS`.
 
 ## Dữ liệu lưu
 
@@ -92,3 +92,7 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-10-26 — app chưa kèm giấy phép nào, trong khi giấy phép MIT của Sparkle đòi kèm lời ghi công. `build-app.sh` nay chép `LICENSE` và `App/Resources/ThirdPartyNotices.txt` vào app, và dừng lại nếu tệp ghi công không đúng phiên bản Sparkle. Không có test tự động: đã dựng app, so tệp, kiểm chữ ký, và thử trường hợp lệch phiên bản.
 - 2026-10-26 — trang Giới thiệu có dòng "Giấy phép · GPL-3.0 · Ghi công", bấm vào mở tệp trong app; giấy phép trong app nay tên là `LICENSE.txt`. Không có test tự động: chụp trang bằng `--snapshot-dir` trên bản thử riêng; chưa bấm bằng chuột thật.
 - 2026-10-26 — ô tìm của Cài đặt không tìm ra dòng "Hệ thống từ chối vài phím này" của tab Clipboard (khoá đổi tên thành `settings.shortcuts.numberRow.refused` khi chia module, tiền tố cũ không còn khớp) và cả tuỳ chọn "Lấy giới hạn từ tài khoản Claude" của tab Agent (chưa từng có tiền tố). Sửa hai tiền tố trong `AppDelegate`. Thêm `--settings-search <chữ>` để mở Cài đặt với sẵn một từ trong ô tìm. Không có test tự động: đã chụp kết quả tìm "từ chối" và "tài khoản Claude" trên bản thử riêng. Cùng ngày, `Scripts/check-modules.sh` đọc được cả import thụt lề (trong `#if`), `import struct M.Kiểu` và `import M.Con`; `Scripts/test-check-modules.sh` có thêm ba ca này và đã thất bại trước khi sửa.
+- 2026-12-27 — chương trình khác mở được bản phát hành kèm tham số kiểm chứng và mượn quyền của app (đọc ghi chú, chụp màn hình). Sửa: `LaunchArguments` chỉ nhận đủ tham số ở bản debug; bản phát hành chỉ nhận `--show-settings`, `--settings-tab`. Thử bằng cách biên dịch riêng tệp này ở cả hai chế độ.
+- 2026-12-27 — app ký không có hardened runtime. Sửa: `build-app.sh` ký mọi phần với `--options runtime`, quyền cần thêm ở `App/Resources/AraNotch.entitlements` (Apple events, lịch, và tắt library validation vì chưa có Developer ID). Thử tay bản debug: mở được cùng Sparkle, vẫn đọc được Lịch, Lời nhắc, Notes; chưa thử tự cập nhật từ 1.1.0.
+- 2026-12-27 — `Scripts/test.sh` dừng ở "unbound variable" với bash 3.2 của macOS khi máy có Xcode, không test nào chạy. Sửa cách truyền mảng trống.
+- 2026-12-27 — thoát app khi Notes chưa nhận chữ vừa gõ thì hỏi trước (`confirmsLosingNoteText`).

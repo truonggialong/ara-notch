@@ -57,9 +57,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let notes else { return .terminateNow }
         Task {
             await notes.saveBeforeQuitting()
-            sender.reply(toApplicationShouldTerminate: true)
+            sender.reply(toApplicationShouldTerminate: !notes.hasUnsavedText || Self.confirmsLosingNoteText(notes))
         }
         return .terminateLater
+    }
+
+    /// Notes did not take what was typed: asks before quitting loses it. Staying shows the note.
+    private static func confirmsLosingNoteText(_ notes: NotesController) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L10n.string("notes.quit.title")
+        alert.informativeText = L10n.string("notes.quit.detail")
+        alert.addButton(withTitle: L10n.string("notes.quit.stay"))
+        alert.addButton(withTitle: L10n.string("notes.quit.leave")).hasDestructiveAction = true
+        NSApp.activate()
+        if alert.runModal() == .alertSecondButtonReturn { return true }
+        notes.showPage()
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {

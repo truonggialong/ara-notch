@@ -57,15 +57,19 @@ sign_with_identity() {
 }
 # Inside out: the updater's helpers, then the framework, the app's own helpers, and the app.
 # An update is only installed over an app signed by the same hand, helpers included.
+# Every part runs with the hardened runtime: macOS then ignores DYLD_* variables, so another
+# program cannot slip code into the app and borrow its permissions (Accessibility, Screen
+# Recording, Full Disk Access). What the app needs in spite of it is in AraNotch.entitlements.
 sign_all() {
     local sparkle="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
-    codesign --force --sign "$1" "$sparkle/XPCServices/Installer.xpc" \
-        && codesign --force --sign "$1" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc" \
-        && codesign --force --sign "$1" "$sparkle/Autoupdate" \
-        && codesign --force --sign "$1" "$sparkle/Updater.app" \
-        && codesign --force --sign "$1" "$APP/Contents/Frameworks/Sparkle.framework" \
-        && codesign --force --sign "$1" "$APP/Contents/MacOS/aranotch-mcp" "$APP/Contents/MacOS/aranotch-hook" \
-        && codesign --force --sign "$1" "$APP"
+    local sign=(codesign --force --options runtime --sign "$1")
+    "${sign[@]}" "$sparkle/XPCServices/Installer.xpc" \
+        && "${sign[@]}" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc" \
+        && "${sign[@]}" "$sparkle/Autoupdate" \
+        && "${sign[@]}" "$sparkle/Updater.app" \
+        && "${sign[@]}" "$APP/Contents/Frameworks/Sparkle.framework" \
+        && "${sign[@]}" "$APP/Contents/MacOS/aranotch-mcp" "$APP/Contents/MacOS/aranotch-hook" \
+        && "${sign[@]}" --entitlements App/Resources/AraNotch.entitlements "$APP"
 }
 if sign_with_identity; then
     echo "Built $APP ($CONFIG, signed as $IDENTITY)"

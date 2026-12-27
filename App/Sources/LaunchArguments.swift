@@ -1,6 +1,10 @@
 import Foundation
 
 /// Command-line switches, used by automated checks to put the app into a known state.
+///
+/// Only a debug build (`Scripts/build-app.sh debug`) takes them all. Any program can open the
+/// app with switches, and the app would then act with the permissions the user gave it (read a
+/// note, capture the screen), so a released build knows only the ones it opens itself with.
 struct LaunchArguments {
     /// `--open-on-launch`: open the notch right away.
     let openOnLaunch: Bool
@@ -154,7 +158,25 @@ struct LaunchArguments {
     /// `--snapshot-dir <path>`: render this app's own windows to PNG files in this directory.
     let snapshotDirectory: URL?
 
-    init(_ arguments: [String]) {
+    /// What `AppRelauncher` passes; none of them reads, writes or sends anything.
+    private static let releaseSwitches: Set<String> = ["--show-settings", "--settings-tab"]
+
+    /// The arguments this build listens to: the program's own path, then the switches it knows,
+    /// each with the values after it.
+    private static func accepted(_ arguments: [String]) -> [String] {
+        #if DEBUG
+        return arguments
+        #else
+        var isKnown = true
+        return arguments.enumerated().filter { index, argument in
+            if index > 0, argument.hasPrefix("--") { isKnown = releaseSwitches.contains(argument) }
+            return isKnown
+        }.map(\.element)
+        #endif
+    }
+
+    init(_ all: [String]) {
+        let arguments = Self.accepted(all)
         func value(after flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
             return arguments[index + 1]
