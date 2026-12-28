@@ -888,6 +888,11 @@ public final class CalendarController {
         case save, delete, complete, reopen
     }
 
+    /// What the change was made to: the notice names Calendar for an event, Reminders for the rest.
+    static func failureMark(isEvent: Bool) -> String {
+        L10n.string(isEvent ? "page.calendar.title" : "calendar.done.mark")
+    }
+
     /// Says why a change to a reminder, or adding one or an event, did not go through.
     private func announce(_ failure: ReminderFailure, doing action: ReminderAction, isEvent: Bool = false) {
         let reason = switch failure {
@@ -899,7 +904,7 @@ public final class CalendarController {
         }
         showNotice(
             AraSign(
-                tone: .danger, icon: .pictogram(.crack, .warning), mark: L10n.string("calendar.done.mark"),
+                tone: .danger, icon: .pictogram(.crack, .warning), mark: Self.failureMark(isEvent: isEvent),
                 title: L10n.string("calendar.failed.\(action.rawValue)"),
                 rows: [AraSign.Row(reason)]),
             id: "calendar.failed", for: 6)

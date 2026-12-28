@@ -37,4 +37,10 @@ import Testing
         #expect(controller.viewModel.reminderDue == due)
         #expect(controller.viewModel.pageNotice != nil)
     }
+
+    /// The notice of an event that was not saved said "Reminders".
+    @Test func theNoticeNamesWhatWasNotSaved() {
+        #expect(CalendarController.failureMark(isEvent: true) == L10n.string("page.calendar.title"))
+        #expect(CalendarController.failureMark(isEvent: false) == L10n.string("calendar.done.mark"))
+    }
 }
