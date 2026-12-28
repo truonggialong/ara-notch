@@ -85,6 +85,20 @@ public enum ImageProcessor {
         return orientation >= 5 ? (height, width) : (width, height)
     }
 
+    /// A copy of the picture no larger than its card needs. The file is never decoded at full
+    /// size: a photo of 50 megapixels takes 200 MB that way.
+    public static func thumbnail(of url: URL, maxPixelSize: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
     /// Whether any part of the picture is see-through. Many opaque pictures carry an alpha
     /// channel all the same, so the pixels themselves are looked at.
     static func isTransparent(_ image: CGImage) -> Bool {

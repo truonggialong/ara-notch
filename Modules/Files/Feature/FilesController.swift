@@ -569,10 +569,7 @@ private struct FileFan: View {
     private func card(for file: URL) -> some View {
         AraPalette.sheet
             .overlay {
-                Image(nsImage: FileThumbnails.image(for: file))
-                    .resizable()
-                    .scaledToFill()
-                    .padding(FileActions.isImage(file) ? 0 : 12)
+                FileThumbnail(file: file).id(file)
             }
             .clipShape(RoundedRectangle(cornerRadius: 8 * ui, style: .continuous))
             .padding(4 * ui)
@@ -646,16 +643,50 @@ private struct FolderShape: Shape {
     }
 }
 
-/// A small picture of a file for its card: the picture itself, or the file's icon.
-@MainActor
-private enum FileThumbnails {
-    private static let cache = NSCache<NSURL, NSImage>()
+/// A small picture of a file for its card: the file's icon at once, and the picture itself as soon
+/// as a small copy of it is made, away from the main thread.
+private struct FileThumbnail: View {
+    let file: URL
+    @ObservedObject private var thumbnails = FileThumbnails.shared
 
-    static func image(for file: URL) -> NSImage {
-        if let cached = cache.object(forKey: file as NSURL) { return cached }
-        let image = (FileActions.isImage(file) ? NSImage(contentsOf: file) : nil)
-            ?? NSWorkspace.shared.icon(forFile: file.path)
-        cache.setObject(image, forKey: file as NSURL)
-        return image
+    var body: some View {
+        let picture = thumbnails.pictures[file]
+        Image(nsImage: picture ?? NSWorkspace.shared.icon(forFile: file.path))
+            .resizable()
+            .scaledToFill()
+            .padding(picture == nil ? 12 : 0)
+            .onAppear { thumbnails.load(file) }
+    }
+}
+
+@MainActor
+final class FileThumbnails: ObservableObject {
+    static let shared = FileThumbnails()
+
+    /// A card is 92 points tall and the largest notch one and a half times that, on two pixels a point.
+    nonisolated static let maxPixelSize = 320
+    /// The pictures of the files dropped lately; more than a page of them is not kept.
+    private static let capacity = 40
+
+    @Published private(set) var pictures: [URL: NSImage] = [:]
+    private var order: [URL] = []
+    private var loading: Set<URL> = []
+
+    func load(_ file: URL) {
+        guard FileActions.isImage(file), pictures[file] == nil, loading.insert(file).inserted else { return }
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let small = ImageProcessor.thumbnail(of: file, maxPixelSize: Self.maxPixelSize)
+            await self?.finished(file, small)
+        }
+    }
+
+    private func finished(_ file: URL, _ small: CGImage?) {
+        loading.remove(file)
+        guard let small else { return }
+        pictures[file] = NSImage(cgImage: small, size: NSSize(width: small.width, height: small.height))
+        order.append(file)
+        if order.count > Self.capacity {
+            pictures[order.removeFirst()] = nil
+        }
     }
 }

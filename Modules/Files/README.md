@@ -69,3 +69,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — đang tải: khay xanh và vòng tiến độ, không số; tải xong: khay xanh và tên tệp — thử tay bằng tiến độ giả.
 - 2026-11-17 — thêm `DownloadsController.isDownloading` cho giữ máy thức "đến khi tải xong".
 - 2026-12-27 — thả tệp vào ô AirDrop, đổi cỡ, nén, PDF thì cả các tệp giữ trên trang từ trước cũng bị gửi hay bị đổi. Sửa: chỉ làm với tệp vừa thả; tệp không hợp thao tác thì trang nói rõ — `DropOnTileTests` (bộ test mới `FilesFeatureTests`).
+- 2026-12-28 — ảnh lớn được mở nguyên cỡ trên luồng giao diện để vẽ thẻ nhỏ. Sửa: bản thu nhỏ 320 điểm ảnh, làm ở nền, trong lúc chờ hiện biểu tượng tệp — `FileThumbnailTests`.
