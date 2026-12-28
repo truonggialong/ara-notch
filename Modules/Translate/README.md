@@ -72,3 +72,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 
 - 2026-12-28 — Esc không đóng bảng dịch. Sửa: mượn phím Esc chỉ khi bảng đang hiện — `TranslatePanelTests`.
 - 2026-12-28 — dịch hỏng không nói vì sao và không thử lại được. Sửa: `TranslationFailure`, nút Thử lại — `TranslationFailureTests`, `TranslatePanelTests`.
+- 2026-12-28 — ⌘C gửi đi sai phím trên bàn phím Dvorak. Sửa: dùng `KeyboardLayout` của Platform — `KeyboardLayoutTests`; chưa thử tay.

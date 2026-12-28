@@ -68,7 +68,6 @@ final class TranslateViewModel: ObservableObject {
 @MainActor
 public final class TranslateController {
     private static let vKeyCode: CGKeyCode = 9
-    private static let cKeyCode: CGKeyCode = 8
 
     private let settings: TranslateSettings
     private let shortcuts: ShortcutCenter
@@ -154,7 +153,7 @@ public final class TranslateController {
             return
         }
         let before = NSPasteboard.general.changeCount
-        Self.postKey(Self.cKeyCode)
+        Self.postKey(KeyboardLayout.keyCode(for: "c", else: 8))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard NSPasteboard.general.changeCount != before,
                   let text = NSPasteboard.general.string(forType: .string),
