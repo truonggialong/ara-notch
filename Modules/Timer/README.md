@@ -61,7 +61,7 @@ Không cần quyền.
 ## Lỗi và giới hạn đã biết
 
 - Hẹn giờ: tối đa bốn bộ đếm cùng lúc; khi app đang đóng thì hết giờ không có chuông, lần mở sau mới báo (quá một giờ thì thôi); phím tắt trên trang chỉ tác động bộ đầu tiên.
-- Chữ số lăn cạnh notch đóng (D6) tốn khoảng 20–30% CPU ở bản debug suốt lúc đếm; bỏ hiệu ứng lăn ở chỗ đó thì còn 1–2%. Giữ nguyên vì là thiết kế chủ dự án đã duyệt.
+- Chữ số cạnh notch đóng đổi tại chỗ, không lăn (lăn tốn khoảng 20–30% CPU ở bản debug suốt lúc đếm). Trên trang đang mở chữ số vẫn lăn (D6).
 
 ## Nhật ký sửa lỗi
 
@@ -75,3 +75,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — bộ đếm mất khi app mở lại. Sửa: giữ trong `timer.board` — `TimerBoardLifeTests`, `TimerControllerTests`.
 - 2026-12-28 — bộ thứ năm chỉ kêu bíp, bộ đã xong vẫn chiếm chỗ. Sửa: bộ xong trước nhường chỗ, trang ghi rõ tối đa bốn — `TimerBoardLifeTests`, `TimerControllerTests`.
 - 2026-12-28 — hoạt động cạnh notch được giao lại mỗi giây khi hẹn giờ chạy. Sửa: giao một lần, hai bên tự cập nhật (CPU không đổi đáng kể, xem mục giới hạn) — `TimerControllerTests`.
+- 2026-12-28 — hẹn giờ đang chạy tốn khoảng 20–30% CPU (bản debug) vì chữ số cạnh notch lăn mỗi giây. Sửa: ở đó chữ số đổi tại chỗ; còn khoảng 2–3%, kể cả khi trang Hẹn giờ nằm sau notch đóng — đo tay bằng bản thử.
