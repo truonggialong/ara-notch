@@ -66,6 +66,12 @@ public final class NotesController {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             })
         model.onAppear = { [weak self] in self?.pageAppeared() }
+        model.onProblem = { [weak notch] what, retry in
+            notch?.report(NotchProblem(
+                id: "notes-problem", mark: L10n.string("notes.page.title"), title: L10n.string("problem.notes.\(what).title"),
+                reason: L10n.string(what == "picture" ? "problem.notes.picture.reason" : "problem.notes.reason"), step: retry.map { .retry($0) }))
+        }
+        model.editor.onPictureRefused = { [weak model] in model?.onProblem?("picture", nil) }
         model.onNewNote = { [weak self] in self?.newNoteHere() }
         model.onEditorFocus = { [weak self] isFocused in self?.model.isEditorFocused = isFocused }
         // Whatever is under way on the page (typing, a folder being chosen, a delete being asked) keeps the notch.

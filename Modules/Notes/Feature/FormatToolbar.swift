@@ -10,6 +10,8 @@ final class NoteEditorHandle: ObservableObject {
     /// The styles the selection has, lit in the toolbar.
     @Published private(set) var active: Set<NoteFormat> = []
     private(set) weak var editor: NoteEditorCoordinator?
+    /// Told when a picture could not be put in the note.
+    var onPictureRefused: (() -> Void)?
     /// Shows the picture chooser and hands back the files chosen (nil: cancelled). A window of its own rather than a
     /// sheet, since the notch's panel is no window for sheets. Tests replace it.
     var runOpenPanel: (NSOpenPanel, NSWindow?, @escaping ([URL]?) -> Void) -> Void = { panel, _, done in
@@ -87,7 +89,8 @@ final class NoteEditorHandle: ObservableObject {
         runOpenPanel(panel, editor.textView.window) { [weak self] urls in
             MainActor.assumeIsolated {
                 if let self {
-                    for url in urls ?? [] where !self.insertImage(from: url) { NSSound.beep() }
+                    let refused = (urls ?? []).filter { !self.insertImage(from: $0) }
+                    if !refused.isEmpty { self.onPictureRefused?() }
                     if let text = self.editor?.textView, let window = text.window {
                         window.makeKey()
                         window.makeFirstResponder(text)
@@ -131,7 +134,7 @@ struct FormatToolbar: View {
                     Image(systemName: "textformat.size")
                         .font(.system(size: 11 * ui, weight: .semibold))
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 7 * ui, weight: .bold))
+                        .font(.system(size: AraType.smallest * ui, weight: .bold))
                 }
                 .foregroundStyle(AraPalette.ink.opacity(0.86))
                 .padding(.horizontal, 6 * ui)

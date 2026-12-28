@@ -78,7 +78,7 @@ struct NoteEditorHeader: View {
             HStack(spacing: 3 * ui) {
                 if let symbol = status.symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 8.5 * ui, weight: .bold))
+                        .font(.system(size: AraType.smallest * ui, weight: .bold))
                 }
                 Text(L10n.string(status.titleKey))
                     .lineLimit(1)

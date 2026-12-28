@@ -69,6 +69,13 @@ public struct NowPlaying: Equatable, Sendable {
         title == other.title && artist == other.artist && album == other.album
     }
 
+    /// What the resting activity beside the notch is drawn from: it is set again only when this
+    /// changes. The name counts as well as the artwork, which the songs of one album share.
+    public func restingKey(hasArtwork: Bool, sourceID: String?) -> String {
+        [artworkID ?? "", title, artist ?? "", "\(hasArtwork)", sourceID ?? "", "\((duration ?? 0) > 0)"]
+            .joined(separator: "\u{1F}")
+    }
+
     /// "1:05", or "1:02:05" from an hour on.
     public static func clock(_ seconds: TimeInterval) -> String {
         let total = Int(max(0, seconds))

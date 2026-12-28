@@ -27,7 +27,7 @@ struct NoteFolderPicker: View {
                     .monospacedDigit()
                     .foregroundStyle(AraPalette.value)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 7 * ui, weight: .bold))
+                    .font(.system(size: AraType.smallest * ui, weight: .bold))
                     .foregroundStyle(AraPalette.label)
                     .rotationEffect(.degrees(model.isChoosingFolder ? 180 : 0))
             }
@@ -139,7 +139,7 @@ struct NoteFolderList: View {
 
     private func create() {
         Task {
-            if await !model.createFolder(in: store) { NSSound.beep() }
+            if await !model.createFolder(in: store) { model.onProblem?("folder", create) }
         }
     }
 }

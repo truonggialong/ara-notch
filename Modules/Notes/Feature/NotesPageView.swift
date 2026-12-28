@@ -28,6 +28,8 @@ final class NotesPageModel: ObservableObject {
     var onAppear: (() -> Void)?
     var onEditorFocus: ((Bool) -> Void)?
     var onNewNote: (() -> Void)?
+    /// Told what Notes did not do, by the end of its string key, with a way to try again.
+    var onProblem: ((_ what: String, _ retry: (@MainActor () -> Void)?) -> Void)?
 
     private func updateKeepsNotchOpen() {
         let keeps = isEditorFocused || isChoosingFolder || isAddingFolder || isChoosingImages
@@ -35,7 +37,7 @@ final class NotesPageModel: ObservableObject {
     }
 
     /// Deletes a note: it leaves the page at once and undo is offered for a while, as Notes moves it to Recently
-    /// Deleted. When Notes refuses, the note comes back, the offer goes and a beep tells.
+    /// Deleted. When Notes refuses, the note comes back, the offer goes and a notice tells.
     func delete(_ id: String, in store: NotesStore) async {
         NoteEditorCoordinator.commitAll()   // what was just typed goes with it, and comes back with undo
         let task = Task { await store.delete(id, started: { gone in self.offerUndo(gone) }) }
@@ -44,7 +46,7 @@ final class NotesPageModel: ObservableObject {
         if deleting == task { deleting = nil }
         guard gone != nil else {
             if deleted?.id == id { deleted = nil }
-            NSSound.beep()
+            onProblem?("delete") { [weak self] in Task { await self?.delete(id, in: store) } }
             return
         }
         await store.refresh()
@@ -60,13 +62,18 @@ final class NotesPageModel: ObservableObject {
         }
     }
 
-    /// Puts the note just deleted back; a failure is told by a beep.
+    /// Puts the note just deleted back; a failure offers to try again.
     func undoDelete(in store: NotesStore) async {
         guard let gone = deleted else { return }
         deleted = nil
         undoExpiry?.cancel()
         if let deleting { _ = await deleting.value }
-        if await !store.undoDelete(gone) { NSSound.beep() }
+        if await !store.undoDelete(gone) {
+            onProblem?("undo") { [weak self] in
+                self?.deleted = gone
+                Task { await self?.undoDelete(in: store) }
+            }
+        }
     }
 
     /// Shows the folder's notes (nil: all notes) and closes the folder list.

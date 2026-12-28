@@ -626,6 +626,10 @@ final class NoteEditorCoordinator: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     func imageFile(forAttachmentIndex index: Int) -> URL? { store.open?.images[index] }
 
+    func pictureRefused() {
+        if let onPictureRefused = handle?.onPictureRefused { onPictureRefused() } else { NSSound.beep() }
+    }
+
     func imageLine(for data: Data, fileExtension: String) -> NSAttributedString? {
         guard textView.isEditable, let index = store.addImage(data, fileExtension: fileExtension) else { return nil }
         let image = NSImage(data: data).map { [index: $0] } ?? [:]

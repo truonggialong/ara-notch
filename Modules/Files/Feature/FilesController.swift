@@ -358,7 +358,7 @@ struct FilesPageView: View {
                             model.onRemove?(file)
                         } label: {
                             AraIcon.close.image
-                                .font(.system(size: 7.5 * ui, weight: .bold))
+                                .font(.system(size: AraType.smallest * ui, weight: .bold))
                                 .foregroundStyle(AraPalette.ink.opacity(0.55))
                                 .frame(width: 14 * ui, height: 14 * ui)
                                 .contentShape(Rectangle())

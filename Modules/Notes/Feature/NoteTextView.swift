@@ -8,6 +8,8 @@ protocol NoteTextViewHost: AnyObject {
     func perform(_ format: NoteFormat) -> Bool
     /// Keeps an image the user put in the note and returns its text (an image line), or nil to refuse it.
     func imageLine(for data: Data, fileExtension: String) -> NSAttributedString?
+    /// Says that a picture could not be put in the note.
+    func pictureRefused()
     /// The file of the open note's picture with this attachment index, for copying it.
     func imageFile(forAttachmentIndex index: Int) -> URL?
     /// The range a paste or drop over `range` really replaces: widened so no list mark is cut in two.
@@ -201,7 +203,7 @@ final class NoteTextView: NSTextView {
                 insertion.append(line)
             }
         }
-        if refused { NSSound.beep() }
+        if refused { host?.pictureRefused() }
         guard insertion.length > 0, shouldChangeText(in: range, replacementString: insertion.string) else { return false }
         storage.replaceCharacters(in: range, with: insertion)
         setSelectedRange(NSRange(location: range.location + insertion.length, length: 0))

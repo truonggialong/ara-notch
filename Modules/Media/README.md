@@ -92,3 +92,5 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — trang Nhạc gọn theo cỡ riêng 320 × 138 (400 × 173 ở cỡ mặc định): bỏ chồng bìa xoè, bìa 78 pt, thanh âm lượng co giãn; trang cao thêm (156) khi có lời bài hát — thử tay bằng ảnh chụp.
 - 2026-11-16 — nền nhuốm màu mạnh nhất của ảnh bìa (không nhuốm khi bìa xám hay không có bìa), bìa thu về 94% khi tạm dừng, lời bài hát sáng dần theo nhịp (`Lyrics.progress(at:)`); thanh tiến độ không tua khi lăn chuột (D9) — `LyricsTests`.
 - 2026-11-16 — bài mới: ảnh bìa và tên bài; app khác phát tiếng: biểu tượng app và "đang phát tiếng".
+- 2026-12-28 — tên bài dưới notch có thể là bài trước khi hai bài chung ảnh bìa. Sửa: tính cả tên bài và ca sĩ (`NowPlaying.restingKey`) — `RestingKeyTests`; chưa thử với trình phát thật.
+- 2026-12-28 — lệnh trình phát không nhận chỉ kêu bíp. Sửa: báo lỗi có nút mở trình phát.

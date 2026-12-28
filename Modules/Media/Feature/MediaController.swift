@@ -97,7 +97,7 @@ public final class MediaController {
         }
         viewModel.onSelectOutput = { [weak self] output in
             if !AudioOutputs.select(output.id) {
-                NSSound.beep()
+                self?.report("output", step: nil)
             }
             self?.refreshOutputs()
         }
@@ -311,7 +311,7 @@ public final class MediaController {
         // Set again only when what it draws has changed: the track, or its artwork arriving.
         // Playing or paused, and the position, are followed by the views themselves.
         let hasLength = (track.duration ?? 0) > 0
-        let key = "\(track.artworkID ?? track.title)|\(viewModel.artwork != nil)|\(viewModel.sourceApp?.bundleID ?? "")|\(hasLength)"
+        let key = track.restingKey(hasArtwork: viewModel.artwork != nil, sourceID: viewModel.sourceApp?.bundleID)
         guard key != restingKey else { return }
         restingKey = key
         let model = viewModel
@@ -410,10 +410,23 @@ public final class MediaController {
             detail: [title, track.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " — ")))
     }
 
+    private func report(_ what: String, step: NotchProblem.Step?) {
+        notch.report(NotchProblem(
+            id: "media.\(what)", mark: L10n.string("page.media.title"), title: L10n.string("problem.media.\(what).title"),
+            reason: L10n.string("problem.media.\(what).reason"), step: step))
+    }
+
+    /// The player did not do as asked: its own window is where it can still be done.
+    private func reportPlayer(_ what: String) {
+        report(what, step: viewModel.sourceApp.map { app in
+            NotchProblem.Step(L10n.string("problem.step.openPlayer")) { [weak self] in self?.viewModel.onOpenApp?(app) }
+        })
+    }
+
     private func seek(toFraction fraction: Double) {
         viewModel.scrubFraction = nil
         guard let seek = viewModel.track?.seeking(toFraction: fraction, at: Date()), MediaCommands.seek(to: seek.seconds) else {
-            NSSound.beep()
+            reportPlayer("seek")
             return
         }
         // Show the new position at once; the helper confirms it within a second.
@@ -422,7 +435,7 @@ public final class MediaController {
 
     private func send(_ command: MediaCommand) {
         guard MediaCommands.send(command) else {
-            NSSound.beep()
+            reportPlayer("command")
             return
         }
         // Show the new state at once; the helper confirms it within a second.

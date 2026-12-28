@@ -270,3 +270,25 @@ private func date(_ seconds: TimeInterval) -> Date { Date(timeIntervalSince1970:
         #expect(restarts.afterFailedStart() == .giveUp)
     }
 }
+
+@Suite struct RestingKeyTests {
+    private func song(_ title: String, artist: String = "Sơn Tùng", artworkID: String? = "cover") -> NowPlaying {
+        NowPlaying(
+            bundleID: "com.apple.Music", title: title, artist: artist, album: "m-tp", duration: 200, elapsed: 0, rate: 1,
+            timestamp: nil, isPlaying: true, artworkID: artworkID)
+    }
+
+    /// The songs of one album share their artwork: by that alone the name of the last one stayed.
+    @Test func theNextSongOfAnAlbumIsAnotherSong() {
+        let first = song("Bài một").restingKey(hasArtwork: true, sourceID: "a")
+        #expect(first != song("Bài hai").restingKey(hasArtwork: true, sourceID: "a"))
+        #expect(first != song("Bài một", artist: "Khác").restingKey(hasArtwork: true, sourceID: "a"))
+    }
+
+    @Test func thePositionAndThePauseChangeNothing() {
+        var paused = song("Bài một")
+        paused.isPlaying = false
+        paused.elapsed = 90
+        #expect(paused.restingKey(hasArtwork: true, sourceID: "a") == song("Bài một").restingKey(hasArtwork: true, sourceID: "a"))
+    }
+}
