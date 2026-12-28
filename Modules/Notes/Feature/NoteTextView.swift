@@ -51,7 +51,9 @@ final class NoteTextView: NSTextView {
     }
 
     func fitClipWidth() {
-        guard let clip = superview as? NSClipView, frame.width != clip.bounds.width else { return }
+        // Not the very same number: setting the width scrolls the clip view, and its magnified bounds then differ
+        // in their last digit, which calls this again, without end.
+        guard let clip = superview as? NSClipView, abs(frame.width - clip.bounds.width) > 0.01 else { return }
         setFrameSize(NSSize(width: clip.bounds.width, height: frame.height))
     }
 
