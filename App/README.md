@@ -96,3 +96,6 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-27 — app ký không có hardened runtime. Sửa: `build-app.sh` ký mọi phần với `--options runtime`, quyền cần thêm ở `App/Resources/AraNotch.entitlements` (Apple events, lịch, và tắt library validation vì chưa có Developer ID). Thử tay bản debug: mở được cùng Sparkle, vẫn đọc được Lịch, Lời nhắc, Notes; chưa thử tự cập nhật từ 1.1.0.
 - 2026-12-27 — `Scripts/test.sh` dừng ở "unbound variable" với bash 3.2 của macOS khi máy có Xcode, không test nào chạy. Sửa cách truyền mảng trống.
 - 2026-12-27 — thoát app khi Notes chưa nhận chữ vừa gõ thì hỏi trước (`confirmsLosingNoteText`).
+- 2026-12-28 — đổi ngôn ngữ là app tự mở lại ngay. Sửa: hỏi Mở lại ngay hay Để sau; hẹn giờ được giữ (Timer) — thử tay.
+- 2026-12-28 — chọn ở lại vì ghi chú chưa lưu khi app đang mở lại thì lần thoát sau app tự bật lên. Sửa: `AppRelauncher.cancel()` — không có test tự động.
+- 2026-12-28 — thoát app khi đang vẽ trên ảnh hay sửa clip thì hỏi trước.

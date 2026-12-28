@@ -320,21 +320,7 @@ struct GeneralSettingsSection: View {
             }
         }
         Section(L10n.string("settings.section.app")) {
-            // Kept as macOS keeps a language chosen for an app; it takes effect when the app opens.
-            Picker(selection: Binding(
-                get: { AppLanguage.read(fromAppDomain: Bundle.main.bundleIdentifier.flatMap(UserDefaults.standard.persistentDomain(forName:))) },
-                set: { language in
-                    language.write(to: .standard)
-                    AppRelauncher.relaunch()
-                }
-            )) {
-                ForEach(AppLanguage.allCases, id: \.self) { language in
-                    Text(L10n.string("settings.language.\(language.rawValue)")).tag(language)
-                }
-            } label: {
-                Text(L10n.string("settings.language"))
-                AraSettingsNote(L10n.string("settings.language.note"))
-            }
+            LanguagePicker()
             Toggle(isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.setEnabled($0) })) {
                 Text(L10n.string("settings.launchAtLogin"))
                 if let problem = loginItem.problem {
@@ -502,5 +488,64 @@ struct ShellToolSettings: View {
     var body: some View {
         ShortcutRow(center: shortcuts, action: .openNotch, titleKey: "shortcut.openNotch")
         ShortcutRow(center: shortcuts, action: .hideNotch, titleKey: "shortcut.hideNotch", noteKey: "settings.tools.hideNotch.note")
+    }
+}
+
+/// The app's language. It takes effect when the app opens, so a change asks whether to open it
+/// again now: whoever is in the middle of something says later.
+private struct LanguagePicker: View {
+    @StateObject private var state = LanguageChoice()
+
+    var body: some View {
+        Picker(selection: Binding(get: { state.language }, set: { state.choose($0) })) {
+            ForEach(AppLanguage.allCases, id: \.self) { language in
+                Text(L10n.string("settings.language.\(language.rawValue)")).tag(language)
+            }
+        } label: {
+            Text(L10n.string("settings.language"))
+            if state.isWaiting {
+                Text(L10n.string("settings.language.waiting")).font(.caption).foregroundStyle(AraPalette.warning)
+            } else {
+                AraSettingsNote(L10n.string("settings.language.note"))
+            }
+        }
+    }
+}
+
+@MainActor
+private final class LanguageChoice: ObservableObject {
+    @Published private(set) var language: AppLanguage
+    /// What the app was opened in.
+    private let opened: AppLanguage
+
+    /// A language was chosen that the app is not in yet.
+    var isWaiting: Bool { language != opened }
+
+    init() {
+        // Kept as macOS keeps a language chosen for an app.
+        let kept = AppLanguage.read(
+            fromAppDomain: Bundle.main.bundleIdentifier.flatMap(UserDefaults.standard.persistentDomain(forName:)))
+        language = kept
+        opened = Self.openedIn ?? kept
+        Self.openedIn = opened
+    }
+
+    /// The Settings window can be made again; the language the app runs in stays the same.
+    private static var openedIn: AppLanguage?
+
+    func choose(_ chosen: AppLanguage) {
+        guard chosen != language else { return }
+        chosen.write(to: .standard)
+        language = chosen
+        guard isWaiting else { return }
+        // Once the menu the choice was made in is gone.
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = L10n.string("settings.language.ask.title")
+            alert.informativeText = L10n.string("settings.language.ask.detail")
+            alert.addButton(withTitle: L10n.string("settings.language.ask.now"))
+            alert.addButton(withTitle: L10n.string("settings.language.ask.later")).keyEquivalent = "\u{1b}"
+            if alert.runInFrontOfNotch() == .alertFirstButtonReturn { AppRelauncher.relaunch() }
+        }
     }
 }

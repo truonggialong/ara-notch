@@ -13,8 +13,8 @@ case "$module" in
     Clipboard) suites="ClipboardCoreTests|ClipboardFeatureTests|ClipboardMCPTests" ;;
     Agent) suites="AgentCoreTests|AgentFeatureTests" ;;
     Capture) suites="CaptureCoreTests|CaptureFeatureTests" ;;
-    Calendar | Files) suites="${module}CoreTests|${module}FeatureTests" ;;
-    Media | Timer | Translate | Windows | SystemEvents) suites="${module}CoreTests" ;;
+    Calendar | Files | Timer | Translate | Windows | SystemEvents) suites="${module}CoreTests|${module}FeatureTests" ;;
+    Media) suites="MediaCoreTests" ;;
     Overview) suites="OverviewCoreTests|OverviewFeatureTests" ;;
     Notes) suites="NotesCoreTests|NotesFeatureTests" ;;
     Tools) suites="ToolsFeatureTests" ;;

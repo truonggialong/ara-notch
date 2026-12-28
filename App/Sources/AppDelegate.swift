@@ -54,10 +54,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What was typed in a note and not saved yet (the pause before a save, or a save under way) is written
     /// before the app ends; a Notes that does not answer holds quitting up for 5 seconds at most.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A picture being drawn on or a clip being edited is asked about first, as when its window closes.
+        guard capture?.confirmsClosingEditors() ?? true, clipboard?.confirmsClosingEditors() ?? true else {
+            AppRelauncher.cancel()
+            return .terminateCancel
+        }
         guard let notes else { return .terminateNow }
         Task {
             await notes.saveBeforeQuitting()
-            sender.reply(toApplicationShouldTerminate: !notes.hasUnsavedText || Self.confirmsLosingNoteText(notes))
+            let quits = !notes.hasUnsavedText || Self.confirmsLosingNoteText(notes)
+            if !quits { AppRelauncher.cancel() }
+            sender.reply(toApplicationShouldTerminate: quits)
         }
         return .terminateLater
     }
@@ -332,6 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         clipboard.allowsLocalLinkPreviews = arguments.allowLocalLinkPreviews
         controller.start()
+        timer.restoreCountdowns()
         clipboard.start()
         systemEvents.start()
         if let line = arguments.simulatedNowPlaying {
@@ -365,6 +373,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         calendar.start()
         notes.start()
         capture.start()
+        capture.onProblem = { [weak controller] in controller?.report($0) }
+        translate.onProblem = { [weak controller] in controller?.report($0) }
+        windows.onProblem = { [weak controller] in controller?.report($0) }
         capture.onNotice = { [weak controller] symbol, message in
             controller?.present(NotchLiveActivity(
                 id: "capture.notice", priority: 2, duration: 2.5,

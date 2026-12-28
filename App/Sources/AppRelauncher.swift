@@ -4,6 +4,16 @@ import NotchCore
 /// Opens the app again, for a change that takes effect only at launch (the language).
 @MainActor
 enum AppRelauncher {
+    /// The shell waiting for this copy to end.
+    private static var waiting: Process?
+
+    /// The app stays after all, to keep unsaved work: without this the shell would go on waiting
+    /// and open the app again after the next time it is quit.
+    static func cancel() {
+        waiting?.terminate()
+        waiting = nil
+    }
+
     /// Quits, and has a shell open the app once this copy is gone: two copies at once would
     /// fight over the shortcuts and the notch. `open` rather than the executable itself, so
     /// macOS starts the app as it starts it by hand.
@@ -23,6 +33,7 @@ enum AppRelauncher {
             NSSound.beep()
             return
         }
+        waiting = shell
         NSApp.terminate(nil)
     }
 }
