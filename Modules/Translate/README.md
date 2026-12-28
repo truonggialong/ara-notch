@@ -28,6 +28,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `TranslateController.translate(_ text: String)`
 - `TranslateController.showSelectionBar(for text: String)`
 - `TranslateController.translateSelection()`
+- `onProblem`: báo việc không làm được.
 
 ## Ghi chú cho người sửa
 
@@ -44,11 +45,12 @@ Trợ năng (đọc và thay đoạn đang chọn). Đoạn chữ chỉ gửi t�
 ## Test
 
 - Chạy: `Scripts/test-module.sh Translate`, rồi `Scripts/test.sh`.
-- Bộ test: `Modules/Translate/Tests/Core/`
+- Bộ test: `Modules/Translate/Tests/Core/`, `Modules/Translate/Tests/Feature/`
 
 ## Tệp
 
 - `Modules/Translate/Core/GoogleTranslate.swift` — The result of one translation.
+- `Modules/Translate/Core/TranslationFailure.swift` — Vì sao không dịch được: mất mạng, Google không trả lời, Google từ chối, quá dài.
 - `Modules/Translate/Core/SmartSelection.swift` — Tells a press and release that may have selected text from a plain click.
 - `Modules/Translate/Feature/SmartSelectionController.swift` — Reads what is selected in the app in front, through Accessibility.
 - `Modules/Translate/Feature/TextAssistant.swift` — Summarises and rewrites text with the model Apple Intelligence keeps on this Mac.
@@ -68,4 +70,5 @@ Trợ năng (đọc và thay đoạn đang chọn). Đoạn chữ chỉ gửi t�
 
 Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 
-- Chưa có.
+- 2026-12-28 — Esc không đóng bảng dịch. Sửa: mượn phím Esc chỉ khi bảng đang hiện — `TranslatePanelTests`.
+- 2026-12-28 — dịch hỏng không nói vì sao và không thử lại được. Sửa: `TranslationFailure`, nút Thử lại — `TranslationFailureTests`, `TranslatePanelTests`.
