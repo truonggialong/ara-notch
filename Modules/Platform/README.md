@@ -197,3 +197,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — tệp tạm của Xem nhanh nằm lại trên đĩa. Sửa: `AraQuickLook.temporaryFile(named:holding:)` chỉ giữ tệp đang xem, xoá khi đóng và khi mở app — `QuickLookFilesTests`.
 - 2026-12-28 — thêm `AraGlance.Value.stopwatch(since:text:)`: đồng hồ cạnh notch tự chạy, không phải gửi lại cả hoạt động mỗi giây — `StopwatchWidthTests` (Agent).
 - 2026-12-28 — hình xoay cạnh notch được vẽ lại 30 lần mỗi giây, mỗi lần dựng lại cả notch trên từng màn hình. Sửa: `AraSpinningPictogram` để hệ thống tự xoay, đặt trên tấm `drawingGroup` của hai cánh (`araSpinsInPlace`), vì trong tấm đó view của AppKit bị thay bằng biển cấm. Bản debug, một agent đang làm: từ 16–20% CPU còn khoảng 2,4% — `SpinningPictogramTests`, thử tay.
+- 2026-12-28 — trang được giữ lại sau notch đóng: chữ số không lăn khi không ai thấy (`araPageIsShown`, `araRollingDigits`) — đo tay bằng bản thử.

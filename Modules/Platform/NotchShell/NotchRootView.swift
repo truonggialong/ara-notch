@@ -324,6 +324,7 @@ struct NotchRootView: View {
             // notch's size, so text is drawn sharp on any display.
             page
                 .environment(\.araScale, model.scale)
+                .environment(\.araPageIsShown, model.isOpen)
                 .frame(width: width, height: max(model.openSize.height - bandHeight, 0))
                 .overlay(alignment: .bottom) { problem }
                 .animation(.spring(response: 0.32, dampingFraction: 0.8), value: model.problem != nil)

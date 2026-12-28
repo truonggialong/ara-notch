@@ -107,8 +107,8 @@ public struct AraRail<Item: Identifiable, Cell: View>: View {
 
 public extension View {
     /// Digits that do not jump: all as wide as each other, and rolling into the next reading,
-    /// down while they count down and up while they count up. With Reduce Motion they change
-    /// in place.
+    /// down while they count down and up while they count up. With Reduce Motion, and on a page
+    /// kept behind the closed notch, they change in place.
     func araRollingDigits<V: Equatable>(_ value: V, countsDown: Bool = true) -> some View {
         modifier(AraRollingDigits(value: value, countsDown: countsDown))
     }
@@ -118,11 +118,25 @@ struct AraRollingDigits<V: Equatable>: ViewModifier {
     let value: V
     let countsDown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.araPageIsShown) private var isShown
 
     func body(content: Content) -> some View {
+        let isStill = reduceMotion || !isShown
         content
             .monospacedDigit()
-            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: countsDown))
-            .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: value)
+            .contentTransition(isStill ? .identity : .numericText(countsDown: countsDown))
+            .animation(isStill ? nil : .snappy(duration: 0.28), value: value)
+    }
+}
+
+private struct AraPageIsShownKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    /// False on the page kept behind the closed notch, where nothing that moves can be seen.
+    var araPageIsShown: Bool {
+        get { self[AraPageIsShownKey.self] }
+        set { self[AraPageIsShownKey.self] = newValue }
     }
 }
