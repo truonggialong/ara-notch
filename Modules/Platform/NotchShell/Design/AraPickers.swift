@@ -323,7 +323,7 @@ public struct AraMonthCalendar: View {
             HStack(spacing: 0 * ui) {
                 ForEach(Array(Self.weekdays(calendar).enumerated()), id: \.offset) { _, name in
                     Text(name)
-                        .font(.system(size: 8.5 * ui, weight: .semibold))
+                        .font(.system(size: AraType.smallest * ui, weight: .semibold))
                         .foregroundStyle(AraPalette.label(in: hue))
                         .frame(width: Self.cell.width * ui, height: 12 * ui)
                 }

@@ -302,6 +302,8 @@ public extension View {
 /// The sizes text comes in. Four steps for reading, and large numerals chosen case by case
 /// for the few things read from across the room: a countdown, a title.
 public enum AraType {
+    /// The smallest anything is written or drawn, for marks and counts beside other text.
+    public static let smallest: CGFloat = 9
     public static let caption: CGFloat = 10
     public static let footnote: CGFloat = 11
     public static let body: CGFloat = 12

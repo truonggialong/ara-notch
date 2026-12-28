@@ -55,6 +55,9 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `NotchController.var treatsDisplaysAsNotchless = false`
 
 - `NSAlert.runInFrontOfNotch()` — hỏi bằng hộp đứng trước notch.
+- `NotchController.report(_:)` với `NotchProblem(id:mark:title:reason:step:)`: nói một việc không làm được, ở chân trang khi notch mở, hoặc thành biển khi notch đóng. Mỗi dòng dài tối đa 170 điểm; câu chữ đặt khoá `problem.*` để `NotchProblemWordingTests` đo. Tính năng không giữ notch thì có `onProblem` cho app nối.
+- `AccessibilityPermission.shared` (`isGranted`, `openSettings()`), `UnsavedChangesGuard` (đặt làm `delegate` của cửa sổ và tự giữ lại, `closeAll(_:)` khi thoát app).
+- `AraType.smallest` (9): cỡ chữ nhỏ nhất; `SmallestTypeTests` báo lỗi khi có chỗ nhỏ hơn.
 
 ## Ghi chú cho người sửa
 
@@ -136,6 +139,9 @@ Không cần quyền nào. `PointerMonitor` theo dõi chuột toàn cục không
 - `Modules/Platform/NotchShell/NotchLiveActivity.swift` — Something shown beside the closed notch for a short while: one view to the left of the notch and one to the right.
 - `Modules/Platform/NotchShell/NotchPage.swift` — A page shown inside the open notch: its tab descriptor plus the view to display.
 - `Modules/Platform/NotchShell/NSAlert+Notch.swift` — Hộp hỏi đứng trước notch đang mở (`runInFrontOfNotch`), và mức cửa sổ của notch.
+- `Modules/Platform/NotchShell/NotchProblem.swift` — Mẫu báo lỗi chung của mọi tính năng (`NotchProblem`, `NotchController.report`): việc gì, vì sao, bước tiếp theo.
+- `Modules/Platform/NotchShell/AccessibilityPermission.swift` — Quyền Trợ năng, theo dõi khi được cấp hay bị rút, và mở đúng chỗ trong Cài đặt hệ thống.
+- `Modules/Platform/NotchShell/UnsavedChangesGuard.swift` — Hỏi Lưu, Huỷ hay Bỏ trước khi đóng cửa sổ còn thay đổi chưa lưu.
 - `Modules/Platform/NotchShell/NotchPanel.swift` — Transparent window that sits above the menu bar.
 - `Modules/Platform/NotchShell/NotchRootView.swift` — The notch itself: a black shape that grows from the notch into the open panel.
 - `Modules/Platform/NotchShell/NotchShape.swift` — Black notch outline: rounded bottom corners, and concave "ears" where it meets the screen edge.
@@ -182,3 +188,6 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — thông báo nói bằng hình (chủ dự án duyệt trang docs/research/notice-pictograms.html): bộ 29 biểu tượng riêng `AraPictogram`; kiểu thông báo `AraGlance` (biểu tượng bên trái camera, hình đo hoặc chữ ngắn tối đa 120 pt bên phải, hai bên bằng nhau, màu theo nơi gửi `AraNoticeColor`, chuyển động nhỏ cho biểu tượng); `AraSign.Icon.pictogram` cho biển lớn — thử tay bằng ảnh chụp 13 thông báo.
 - 2026-12-27 — bấm vào ô phím tắt rồi chuyển app hay đóng Cài đặt mà không gõ thì mọi phím tắt toàn máy chết. Sửa: ô ngừng ghi khi cửa sổ mất phím, đóng, hay khi nó rời cửa sổ — `ShortcutRecorderTests`.
 - 2026-12-28 — hộp hỏi hiện ra dưới notch đang mở hay đang ghim nên không đọc được. Sửa: `NSAlert.runInFrontOfNotch()` đặt hộp trên notch; App (thoát khi ghi chú chưa lưu) và Capture (chưa có quyền chụp) dùng nó — `AlertInFrontTests`, thử tay.
+- 2026-12-28 — ẩn notch rồi tạo ghi chú mới thì notch mở mà không thấy. Sửa: `open()` hiện lại notch trước khi mở — `OpeningHiddenNotchTests`.
+- 2026-12-28 — việc không làm được chỉ kêu bíp. Thêm mẫu báo lỗi chung `NotchProblem` — `NotchProblemTests`, `NotchProblemWordingTests`.
+- 2026-12-28 — chữ và biểu tượng nhỏ tới 7 điểm. Sửa: cỡ nhỏ nhất `AraType.smallest` — `SmallestTypeTests`.

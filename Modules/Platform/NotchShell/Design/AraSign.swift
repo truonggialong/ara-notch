@@ -619,9 +619,10 @@ public struct AraSignBanner: View {
     let sign: AraSign
     let action: () -> Void
 
-    public init(sign: AraSign, action: @escaping () -> Void) {
+    /// - Parameter leadsSomewhere: false when a click only puts the notice away: it then has no arrow.
+    public init(sign: AraSign, leadsSomewhere: Bool = true, action: @escaping () -> Void) {
         var sign = sign
-        sign.leadsSomewhere = true
+        sign.leadsSomewhere = leadsSomewhere
         self.sign = sign
         self.action = action
     }

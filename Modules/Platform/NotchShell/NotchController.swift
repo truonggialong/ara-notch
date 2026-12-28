@@ -17,7 +17,7 @@ public final class NotchController {
     private static let safetyNetInterval: TimeInterval = 1.0 / 15
 
     public let settings: ShellSettings
-    private let viewModel = NotchViewModel()
+    let viewModel = NotchViewModel()
     private let pointer = PointerMonitor()
     private var stateMachine: NotchStateMachine
     private var swipe = SwipeAccumulator()
@@ -108,6 +108,10 @@ public final class NotchController {
         viewModel.registry.applyLayout(
             order: PageRegistry.order(settings.pageOrder, leading: leadingPageID), hidden: settings.hiddenPages)
     }
+
+    /// The problem being said now, and when it goes (`report`).
+    var shownProblemID: String?
+    var problemTimer: Timer?
 
     /// Called when the notch opens because files were dragged onto it.
     public var onFileDrag: (() -> Void)?
@@ -257,6 +261,7 @@ public final class NotchController {
         pointer.onClick = { [weak self] point in self?.clicked(at: point) }
         pointer.onRelease = { [weak self] point in self?.released(at: point) }
         pointer.onScroll = { [weak self] event in self?.scrolled(event) }
+        viewModel.onDismissProblem = { [weak self] in self?.endProblem() }
         viewModel.onTogglePin = { [weak self] in self?.togglePin() }
         viewModel.onClose = { [weak self] in self?.send(.forceClose) }
         viewModel.onOrbit = { [weak self] action in self?.perform(orbit: action) }
@@ -286,7 +291,10 @@ public final class NotchController {
         layoutForCurrentScreen()
     }
 
+    /// Opens the notch. One the user has put away comes back first: opened behind the scenes it
+    /// would be open for every feature and nowhere on the screen.
     public func open() {
+        if isHiddenByUser { toggleHidden() }
         send(.forceOpen)
     }
 

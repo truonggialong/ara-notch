@@ -324,6 +324,8 @@ struct NotchRootView: View {
             page
                 .environment(\.araScale, model.scale)
                 .frame(width: width, height: max(model.openSize.height - bandHeight, 0))
+                .overlay(alignment: .bottom) { problem }
+                .animation(.spring(response: 0.32, dampingFraction: 0.8), value: model.problem != nil)
         }
         .frame(width: width, height: model.openSize.height)
         // Cards on the notch are white of a few strengths over whatever the notch is laid on,
@@ -401,6 +403,19 @@ struct NotchRootView: View {
                     .foregroundStyle(AraPalette.ink.opacity(0.62))
                     .lineLimit(1)
             }
+        }
+    }
+
+    /// What could not be done a moment ago, over the foot of whatever page is showing.
+    @ViewBuilder
+    private var problem: some View {
+        if let problem = model.problem {
+            AraSignBanner(sign: problem.sign, leadsSomewhere: problem.onClick != nil) {
+                if let onClick = problem.onClick { onClick() } else { model.onDismissProblem?() }
+            }
+            .environment(\.araScale, model.scale)
+            .padding(.bottom, 8 * model.scale)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 

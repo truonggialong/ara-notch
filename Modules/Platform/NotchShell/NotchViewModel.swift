@@ -11,6 +11,15 @@ final class NotchViewModel: ObservableObject {
     /// that is smaller than the notch: a thin bar on a display with no hardware notch.
     @Published var idleSize: CGSize?
     @Published var openSize = NotchGeometry.defaultOpenSize
+    /// What could not be done a moment ago, at the foot of the open page.
+    @Published var problem: ShownProblem?
+
+    struct ShownProblem {
+        let sign: AraSign
+        /// The next step; nil when there is none, and a click only puts the notice away.
+        let onClick: (@MainActor () -> Void)?
+    }
+
     /// How much larger than their layout the pages are shown, and how much the tab row and
     /// the live activities, which have only the height of the hardware notch to grow in.
     @Published var scale: CGFloat = 1
@@ -82,6 +91,7 @@ final class NotchViewModel: ObservableObject {
 
     var pages: [String: NotchPage] = [:]
     var onOpenSettings: (() -> Void)?
+    var onDismissProblem: (() -> Void)?
     var onTogglePin: (() -> Void)?
     var onClose: (() -> Void)?
     var onOrbit: ((OrbitAction) -> Void)?
