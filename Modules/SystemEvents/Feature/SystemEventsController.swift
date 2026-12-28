@@ -45,10 +45,14 @@ public final class SystemEventsController {
     private var connectivityTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
     private let mediaKeys = MediaKeyTap()
+    private let mediaKeySwitch: MediaKeySwitch
 
     public init(settings: AlertSettings, notch: NotchController) {
         self.settings = settings
         self.notch = notch
+        let mediaKeys = mediaKeys
+        mediaKeySwitch = MediaKeySwitch(start: { mediaKeys.start() }, stop: { mediaKeys.stop() })
+        mediaKeys.onKey = { [weak self] key, fine in self?.handle(key, fine: fine) ?? false }
     }
 
     public func start() {
@@ -79,7 +83,12 @@ public final class SystemEventsController {
             .store(in: &cancellables)
 
         settings.$replacesHUD
-            .sink { [weak self] isOn in self?.setReplacesHUD(isOn) }
+            .sink { [weak self] isOn in self?.mediaKeySwitch.set(isOn) }
+            .store(in: &cancellables)
+        // Switched on by hand without permission: said at once. At launch Settings shows it.
+        settings.$replacesHUD.dropFirst().filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.explainMissingPermission() }
             .store(in: &cancellables)
 
         var hasLoggedNetwork = false
@@ -143,24 +152,20 @@ public final class SystemEventsController {
     }
 
     public func makeSettingsSection() -> AnyView {
-        AnyView(AlertSettingsSection(settings: settings))
+        AnyView(AlertSettingsSection(settings: settings, mediaKeys: mediaKeySwitch))
     }
 
     // MARK: - Volume and brightness
 
     /// Whether the volume and brightness keys are currently handled by the notch.
-    public private(set) var isReplacingHUD = false
+    public var isReplacingHUD: Bool { mediaKeySwitch.isActive }
 
-    private func setReplacesHUD(_ isOn: Bool) {
-        mediaKeys.stop()
-        isReplacingHUD = false
-        guard isOn else { return }
-        mediaKeys.onKey = { [weak self] key, fine in self?.handle(key, fine: fine) ?? false }
-        // Without Accessibility the tap cannot be made; the keys then stay with the system.
-        isReplacingHUD = mediaKeys.start()
-        if !isReplacingHUD {
-            log.notice("volume and brightness keys stay with the system: no Accessibility permission")
-        }
+    private func explainMissingPermission() {
+        guard mediaKeySwitch.needsPermission else { return }
+        notch.report(NotchProblem(
+            id: "alerts.hud.permission", mark: L10n.string("settings.alerts.hud"),
+            title: L10n.string("problem.hud.title"), reason: L10n.string("problem.reason.accessibility"),
+            step: .allowAccessibility))
     }
 
     /// Applies a key press and shows the new level. Returns false when the level cannot be

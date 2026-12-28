@@ -42,7 +42,7 @@ Bluetooth (thông báo thiết bị); Trợ năng (bắt phím âm lượng và 
 ## Test
 
 - Chạy: `Scripts/test-module.sh SystemEvents`, rồi `Scripts/test.sh`.
-- Bộ test: `Modules/SystemEvents/Tests/Core/`
+- Bộ test: `Modules/SystemEvents/Tests/Core/`, `Modules/SystemEvents/Tests/Feature/`
 
 ## Tệp
 
@@ -61,6 +61,7 @@ Bluetooth (thông báo thiết bị); Trợ năng (bắt phím âm lượng và 
 - `Modules/SystemEvents/Feature/CapsLockMonitor.swift` — Reports the Caps Lock state.
 - `Modules/SystemEvents/Feature/DeviceWidget.swift` — The battery as the overview shows it.
 - `Modules/SystemEvents/Feature/HUDControls.swift` — Catches the volume and brightness keys before the system acts on them, so the notch can show the change instead of the system's own display.
+- `Modules/SystemEvents/Feature/MediaKeySwitch.swift` — Bật nhận phím âm lượng và độ sáng khi có cả công tắc lẫn quyền Trợ năng, theo quyền khi nó đổi.
 - `Modules/SystemEvents/Feature/NetworkMonitor.swift` — Reports whether the Mac has a usable network connection.
 - `Modules/SystemEvents/Feature/PowerMonitor.swift` — Reads the battery and charger state and reports changes.
 - `Modules/SystemEvents/Feature/SystemEventsController.swift` — Events that can be injected for automated checks, without touching the real system state.
@@ -85,3 +86,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-17 — giữ máy thức nâng cao theo Amphetamine 5.3.2 (chủ dự án duyệt K1–K5): chỉ giữ máy, cho màn hình tắt (`kIOPMAssertionTypePreventUserIdleSystemSleep`); kiểu phiên đến một giờ, khi một app còn mở, đến khi tải xong (`KeepAwakeSession.Until`); tự dừng khi pin dưới mức chọn, khi rút sạc, khi máy bị cho ngủ; nhắc 5 phút trước khi hết với nút +30′, +1 giờ dưới notch; Trigger tự bật theo app, cắm sạc kèm màn hình ngoài, giờ làm việc (`KeepAwakeRules`, `KeepAwakeSettingsStore`, khoá `keepAwake.*`); Trigger bị tắt bằng tay không tự bật lại cho tới khi điều kiện hết một lần — `KeepAwakeRulesTests`; thử tay: bảng chọn khi bấm giữ, phiên theo Finder, kiểu chỉ máy (pmset), mục Cài đặt.
 - 2026-12-27 — đang dùng pin, vừa bật "dừng khi rút sạc" vừa có Trigger thì phiên bật rồi tắt kèm thông báo mỗi nửa phút. Sửa: `KeepAwakeRules.trigger` không đòi thứ mà luật pin sẽ dừng ngay — `noTriggerWantsWhatABatteryRuleWouldStopAtOnce`.
 - 2026-12-27 — lịch giữ thức qua nửa đêm (22:00–06:00) không bao giờ chạy. Sửa: giờ kết thúc nhỏ hơn giờ bắt đầu là qua đêm, tính theo ngày bắt đầu — `hoursOverMidnightBelongToTheDayTheyStartOn`.
+- 2026-12-28 — bật Âm lượng và độ sáng khi thiếu quyền Trợ năng thì công tắc sáng mà không có tác dụng. Sửa: báo cần quyền, có nút mở Cài đặt, tự nhận phím khi được cấp — `MediaKeySwitchTests`.
