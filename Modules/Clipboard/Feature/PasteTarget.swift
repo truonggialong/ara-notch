@@ -28,7 +28,9 @@ final class PasteTarget {
     }
 
     private func note(_ app: NSRunningApplication?) {
-        guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        // One that has quit is known by no process (-1), and so is this one before it is registered.
+        guard let app, !app.isTerminated, app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        else { return }
         self.app = app
     }
 
