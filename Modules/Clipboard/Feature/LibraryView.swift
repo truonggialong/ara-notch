@@ -573,6 +573,9 @@ final class LibraryWindowController {
         window.sharingType = isHidden ? .none : .readOnly
     }
 
+    /// The keyboard is with this window.
+    var isKey: Bool { window.isKeyWindow }
+
     func show() {
         // An accessory app is not frontmost by default, so activate before showing.
         NSApp.activate(ignoringOtherApps: true)

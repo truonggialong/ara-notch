@@ -34,6 +34,7 @@ public final class ClipboardController {
     private let keyRouter = KeyCommandRouter()
     private var panel: ClipboardPanel?
     private var libraryWindow: LibraryWindowController?
+    private let pasteTarget = PasteTarget()
     private let pasteTap = PasteKeyTap()
     private let log = Logger(subsystem: "com.aranotch.app", category: "clipboard")
     private var store: ClipboardStore?
@@ -189,6 +190,7 @@ public final class ClipboardController {
         guard store != nil else { return }
         watcher.onChange = { [weak self] in self?.pasteboardChanged() ?? true }
         watcher.start()
+        pasteTarget.start()
         if damagedHistory != nil {
             announceDamagedHistory()
         }
@@ -1049,9 +1051,7 @@ public final class ClipboardController {
         }
         playFeedbackSound()
         guard Paster.isTrusted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteDelay) {
-            Paster.pasteIntoFrontmostApp()
-        }
+        pasteIntoUsersApp()
     }
 
     /// A soft sound and a brief notice beside the notch tell the user the copy was recorded,
@@ -1119,8 +1119,18 @@ public final class ClipboardController {
         dismissAfterUse()
         playFeedbackSound()
         guard settings.pasteOnClick, Paster.isTrusted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteDelay) {
-            Paster.pasteIntoFrontmostApp()
+        pasteIntoUsersApp()
+    }
+
+    /// Sends ⌘V to the app the user is working in, once this app's panels have given the keyboard
+    /// back. The Library stays in front by itself, so the app used before it is brought back first.
+    private func pasteIntoUsersApp() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteDelay) { [weak self] in
+            guard let self, libraryWindow?.isKey == true else {
+                Paster.pasteIntoFrontmostApp()
+                return
+            }
+            pasteTarget.bringBack { Paster.pasteIntoFrontmostApp() }
         }
     }
 
@@ -1448,9 +1458,7 @@ public final class ClipboardController {
         }
         playFeedbackSound()
         guard Paster.isTrusted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteDelay) {
-            Paster.pasteIntoFrontmostApp()
-        }
+        pasteIntoUsersApp()
     }
 
     /// Hides the clip at once and deletes it for real a few seconds later, unless the

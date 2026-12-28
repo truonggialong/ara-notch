@@ -55,16 +55,7 @@ struct ClipboardWidget: View {
                 .font(.system(size: 12 * ui, weight: .semibold))
                 .lineLimit(2)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
-            HStack(spacing: 4 * ui) {
-                Text(L10n.string("widget.clipboard.paste"))
-                    .foregroundStyle(AraPalette.vivid(.peach))
-                Spacer(minLength: 0)
-                Text(clip.relativeTime)
-                    .foregroundStyle(AraPalette.widgetSecondary)
-            }
-            .font(.system(size: 10.5 * ui))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            ClipboardWidgetFoot(time: clip.relativeTime)
         }
     }
 
@@ -117,6 +108,30 @@ struct ClipboardWidget: View {
                 }
             }
         }
+    }
+}
+
+/// What a click on the small widget does, and when the clip was copied if both fit: side by side
+/// on a narrow tile, "Bấm để dán" was cut to "Bấm để…".
+struct ClipboardWidgetFoot: View {
+    @Environment(\.araScale) private var ui
+    let time: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4 * ui) {
+                action
+                Spacer(minLength: 4 * ui)
+                Text(time).foregroundStyle(AraPalette.widgetSecondary)
+            }
+            action.minimumScaleFactor(0.7)
+        }
+        .font(.system(size: 10.5 * ui))
+        .lineLimit(1)
+    }
+
+    private var action: some View {
+        Text(L10n.string("widget.clipboard.paste")).foregroundStyle(AraPalette.vivid(.peach))
     }
 }
 

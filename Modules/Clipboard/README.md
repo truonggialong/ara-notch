@@ -158,6 +158,7 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - `Modules/Clipboard/Feature/PasteKeyTap.swift` — Notices every ⌘V the user presses, in any app, just before the app receives it.
 - `Modules/Clipboard/Feature/PasteboardIO.swift`
 - `Modules/Clipboard/Feature/PasteboardWatcher.swift` — Notices when the pasteboard changes.
+- `Modules/Clipboard/Feature/PasteTarget.swift` — Nhớ app người dùng làm trước khi một cửa sổ của AraNotch ra trước, và đưa app đó trở lại để dán.
 - `Modules/Clipboard/Feature/Paster.swift` — Sends ⌘V to the app the user is working in.
 - `Modules/Clipboard/Feature/VaultTouchID.swift` — Where the passcode of the locked boards is kept for the fingerprint: one item in the user's login keychain, per data folder.
 - `Modules/Clipboard/Feature/VaultLockTriggers.swift` — Báo khi người dùng rời máy: khoá màn hình, máy hay màn hình ngủ, đổi người dùng.
@@ -229,3 +230,5 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — mỗi lần chép đọc lại cả lịch sử. Sửa: `items(reusing:changed:)`, `performOnClips` chỉ đọc clip đổi — `ClipboardStorePerformanceTests`, `HistoryUpdateTests`.
 - 2026-12-28 — gỡ app và xoá dữ liệu vẫn để lại mã board khoá trong Chuỗi khoá. Sửa: `forgetSavedPasscode` — chưa thử tay việc gỡ thật.
 - 2026-12-28 — ⌘V sai phím trên bàn phím Dvorak, cả khi tự dán và khi nghe ⌘V. Sửa: `KeyboardLayout` — `KeyboardLayoutTests`; chưa thử tay.
+- 2026-12-28 — nút Dán trong Thư viện gửi ⌘V khi Thư viện đang ở trước, nên chữ rơi vào ô tìm kiếm của nó. Sửa: `PasteTarget` nhớ app dùng trước đó, đưa app ấy ra trước rồi mới dán; app ấy đã thoát hay không ra được thì chỉ chép, không dán — `PasteTargetTests`; chưa thử dán thật.
+- 2026-12-28 — ô nhỏ "Mới chép" ở Tổng quan cắt "Bấm để dán" vì giờ chép đứng cạnh. Sửa: thiếu chỗ thì bỏ giờ (`ClipboardWidgetFoot`) — `ClipboardWidgetFootTests`, thử tay.
