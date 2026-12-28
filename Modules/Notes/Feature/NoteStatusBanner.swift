@@ -24,17 +24,25 @@ struct NoteStatusBanner: View {
             .padding(.vertical, 6 * ui)
             .araCard(radius: 10, level: .raised)
         } else if let open = store.open, let content = Self.content(open: open, state: store.saveState) {
-            HStack(spacing: 8 * ui) {
-                AraIcon.warning.image
-                    .font(.system(size: 11 * ui, weight: .semibold))
-                    .foregroundStyle(AraPalette.warning)
-                Text(content.message)
-                    .font(.system(size: AraType.footnote * ui))
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(content.actions, id: \.self) { action in
-                    AraPillButton(L10n.string(action.titleKey), isDestructive: action == .discard) { perform(action, open: open) }
+            // Three buttons leave no room for the words beside them: they go below.
+            let layout = content.actions.count > 2
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6 * ui)) : AnyLayout(HStackLayout(spacing: 8 * ui))
+            layout {
+                HStack(spacing: 8 * ui) {
+                    AraIcon.warning.image
+                        .font(.system(size: 11 * ui, weight: .semibold))
+                        .foregroundStyle(AraPalette.warning)
+                    Text(content.message)
+                        .font(.system(size: AraType.footnote * ui))
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                HStack(spacing: 8 * ui) {
+                    ForEach(content.actions, id: \.self) { action in
+                        AraPillButton(L10n.string(action.titleKey), isDestructive: action == .discard) { perform(action, open: open) }
+                    }
+                }
+                .fixedSize()
             }
             .padding(.horizontal, 10 * ui)
             .padding(.vertical, 6 * ui)
