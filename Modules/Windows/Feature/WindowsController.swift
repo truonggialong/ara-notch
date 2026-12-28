@@ -41,6 +41,9 @@ public final class WindowsController {
     private let state = WindowsSettingsState()
     private var cancellables = Set<AnyCancellable>()
 
+    /// Told when a window could not be moved, and why; the app shows it by the notch.
+    public var onProblem: ((NotchProblem) -> Void)?
+
     public init(settings: WindowSettings) {
         self.settings = settings
     }
@@ -90,11 +93,22 @@ public final class WindowsController {
 
     @discardableResult
     private func snap(to zone: SnapZone) -> Bool {
-        let done = WindowMover.snap(to: zone)
-        if !done {
-            NSSound.beep()
+        let outcome = WindowMover.snap(to: zone)
+        if let problem = Self.problem(for: outcome) { onProblem?(problem) }
+        return outcome == .done
+    }
+
+    static func problem(for outcome: WindowMover.Outcome) -> NotchProblem? {
+        let reason = switch outcome {
+        case .done: ""
+        case .noPermission: L10n.string("problem.reason.accessibility")
+        case .noWindow: L10n.string("problem.windows.noWindow.reason")
+        case .refused: L10n.string("problem.windows.refused.reason")
         }
-        return done
+        guard outcome != .done else { return nil }
+        return NotchProblem(
+            id: "windows.snap", mark: L10n.string("settings.section.windows"), title: L10n.string("problem.windows.title"),
+            reason: reason, step: outcome == .noPermission ? .allowAccessibility : nil)
     }
 }
 

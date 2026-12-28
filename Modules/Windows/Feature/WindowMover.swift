@@ -15,20 +15,29 @@ enum WindowMover {
         AXIsProcessTrusted()
     }
 
+    enum Outcome: String {
+        case done
+        case noPermission
+        /// The app in front has no window to move, or did not say where it is.
+        case noWindow
+        /// The app kept its window as it was.
+        case refused
+    }
+
     /// Snaps the front window to a zone of the display it is mostly on.
-    /// Returns false when there is no permission, no window, or the app refuses.
     /// - Parameter screen: the display to snap on; nil picks the one the window is mostly on.
     @discardableResult
-    static func snap(to zone: SnapZone, on screen: NSScreen? = nil) -> Bool {
-        guard isTrusted, let window = frontWindow(), let current = frame(of: window),
+    static func snap(to zone: SnapZone, on screen: NSScreen? = nil) -> Outcome {
+        guard isTrusted else { return .noPermission }
+        guard let window = frontWindow(), let current = frame(of: window),
               let primaryHeight = NSScreen.screens.first?.frame.height
-        else { return false }
+        else { return .noWindow }
 
         let screens = NSScreen.screens
         let appKitFrame = SnapGeometry.frame(topLeft: current.origin, size: current.size, primaryScreenHeight: primaryHeight)
         guard let chosen = screen
             ?? SnapGeometry.displayIndex(for: appKitFrame, among: screens.map(\.frame)).map({ screens[$0] })
-        else { return false }
+        else { return .noWindow }
 
         AXUIElementSetMessagingTimeout(window, changeTimeout)
         let target = zone.frame(in: chosen.visibleFrame)
@@ -38,9 +47,9 @@ enum WindowMover {
         let sized = setSize(target.size, of: window)
         let moved = setPosition(origin, of: window)
         // An app that answered neither is hanging: a third wait would only hold the notch up.
-        guard sized || moved else { return false }
+        guard sized || moved else { return .refused }
         _ = setSize(target.size, of: window)
-        return sized && moved
+        return sized && moved ? .done : .refused
     }
 
     /// Where the front window's top-left corner is, in the Accessibility interface's coordinates.
