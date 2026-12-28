@@ -45,4 +45,53 @@ import Testing
         #expect(backups.count == 2)
         #expect(ClaudeStatusLineInstaller.state(of: try read(file)) == .absent)
     }
+
+    private func permissions(_ file: URL) throws -> Int {
+        try #require(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int)
+    }
+
+    /// Settings kept in a folder of dotfiles were replaced by a plain file, readable by others.
+    @Test func settingsThatAreALinkStayALinkAndPrivate() throws {
+        let real = try settingsFile()
+        let folder = real.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: real.path)
+        let home = folder.appendingPathComponent("home")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let link = home.appendingPathComponent("settings.json")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../settings.json")
+
+        let backup = try #require(try ClaudeHooks(settingsFile: link).uninstallAll())
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == "../settings.json")
+        #expect(!ClaudeHooksInstaller.isInstalled(in: try read(real)))
+        #expect(try permissions(real) == 0o600)
+        // The backup is a copy, not another link to the file that was just changed.
+        #expect(ClaudeHooksInstaller.isInstalled(in: try read(backup)))
+        #expect(try permissions(backup) == 0o600)
+    }
+
+    @Test func onlyTheFirstAndTheNewestBackupsAreKept() throws {
+        let file = try settingsFile()
+        let folder = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = (1...9).map { "settings.json.aranotch-backup-2026010\($0)-120000" }
+        let others = ["settings.json.backup", "settings.json.aranotch-backup-mine"]
+        for name in old + others { try Data("{}".utf8).write(to: folder.appendingPathComponent(name)) }
+        try ClaudeHooks(settingsFile: file).uninstall()
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: folder.path))
+        #expect(left.isSuperset(of: others))
+        #expect(left.contains(old[0]))
+        #expect(!left.contains(old[1]))
+        #expect(left.isSuperset(of: old.suffix(ClaudeHooks.newestBackupsKept - 1)))
+        #expect(left.filter { $0.contains("aranotch-backup-2") }.count == ClaudeHooks.newestBackupsKept + 1)
+    }
+}
+
+@Suite struct ClaudeCodeUsageProbeTests {
+    /// Writing to a program that has ended stopped the whole app; here it would stop the tests.
+    @Test func writingToAProgramThatHasEndedDoesNotStopTheApp() throws {
+        let pipe = Pipe()
+        try pipe.fileHandleForReading.close()
+        ClaudeCodeUsageProbe.send(Data("xin chào\n".utf8), to: pipe.fileHandleForWriting)
+    }
 }

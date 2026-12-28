@@ -45,7 +45,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 ## Dữ liệu lưu
 
 - `~/Library/Application Support/AraNotch/Agents/events.jsonl` (hook ghi, app đọc), `AraNotch/bin/aranotch-hook`, `claude-usage.json` (status line ghi).
-- `~/.claude/settings.json` (hook và status line do người dùng cài, có sao lưu `.aranotch-backup-N`), đọc `~/.claude/projects/…/<phiên>.jsonl` và `~/.codex/sessions` (chỉ đọc).
+- `~/.claude/settings.json` (hook và status line do người dùng cài, có sao lưu `settings.json.aranotch-backup-<ngày giờ>` bên cạnh: giữ bản đầu tiên và 5 bản mới nhất), đọc `~/.claude/projects/…/<phiên>.jsonl` và `~/.codex/sessions` (chỉ đọc).
 - UserDefaults `agents.finishMinimum`, `agents.limitThreshold`, `agents.liveReadout`, `agents.announcesWorking`, `agents.announcesAttention`, `agents.announcesFinished`, `agents.readsClaudeAccount`, `agents.tracksCodex`, `agents.turnCosts.claude`, `agents.turnCosts.codex` (`AgentSettingsStore`).
 - Chuỗi khoá: chỉ đọc thông tin đăng nhập Claude khi bật "Lấy giới hạn từ tài khoản".
 
@@ -103,3 +103,6 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — app bớt tốn máy khi theo dõi agent (học từ Vorssaint): bỏ đọc tệp sự kiện mỗi giây và `ps` mỗi 20 giây suốt ngày; nhật ký Codex không còn đọc trên luồng giao diện (tệp 14 MB từng giữ notch khoảng 0,7 giây) và nhật ký đang mở được đọc lại; hạn mức tài khoản hỏi theo trang và lùi khi lỗi. Sửa kèm: bật "Theo dõi Codex" giữa chừng không còn báo lại các lượt cũ trên đĩa — `AgentPacingTests`, `CodexWatcherTests` (hai test mới), `AgentEventSpoolTests.aLineTheHookAppendsIsReadAsSoonAsTheSystemSaysSo` — nhánh `agent/nhe-may-theo-doi`.
 - 2026-11-16 — nhóm 2 phần agent: ngưỡng báo xong lượt, báo hạn mức chạm ngưỡng và làm mới, đồng hồ cạnh notch khi agent làm, lượt im 10 phút, đọc kết thúc lượt từ bản ghi — `AgentAlertsTests`, `TurnEndingTests` — nhánh `agent/nhe-may-theo-doi`.
 - 2026-11-17 — mục 6: hạn mức Claude hỏi Claude Code trước, rồi số app Claude lưu, chuỗi khoá làm dự phòng; Claude Code không có số thì hỏi thưa dần — `ClaudeUsageSourcesTests` — nhánh `agent/nhe-may-theo-doi`.
+- 2026-12-28 — mỗi giây cả notch bị dựng lại khi agent đang làm. Sửa: đồng hồ tự chạy, chỉ báo lại notch khi chữ dài thêm (`AgentLiveReadout.nextWidening`) — `StopwatchWidthTests`.
+- 2026-12-28 — `~/.claude/settings.json` là liên kết thì bị thay bằng tệp thường, mất quyền 600, bản sao lưu cũng chỉ là liên kết. Sửa: ghi vào tệp thật, giữ quyền; dọn bớt bản sao lưu — `ClaudeHooksTests`.
+- 2026-12-28 — Claude Code thoát ngay khi mở thì app bị tắt theo (SIGPIPE). Sửa: `ClaudeCodeUsageProbe.send` — `ClaudeCodeUsageProbeTests`.

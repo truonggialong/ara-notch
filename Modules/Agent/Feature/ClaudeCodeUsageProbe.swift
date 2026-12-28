@@ -49,7 +49,7 @@ enum ClaudeCodeUsageProbe {
             return .failed
         }
         let lines = ClaudeCodeUsage.requests.map { $0 + "\n" }.joined()
-        try? input.fileHandleForWriting.write(contentsOf: Data(lines.utf8))
+        send(Data(lines.utf8), to: input.fileHandleForWriting)
 
         let reply = answer.wait(timeout: timeout)
         output.fileHandleForReading.readabilityHandler = nil
@@ -64,6 +64,13 @@ enum ClaudeCodeUsageProbe {
         case .empty: return .empty
         case nil: return .failed
         }
+    }
+
+    /// Writes to a program that may have ended already. Writing to a pipe nobody reads any more
+    /// stops the whole app with SIGPIPE, unless the pipe is told to answer with an error instead.
+    static func send(_ data: Data, to handle: FileHandle) {
+        _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try? handle.write(contentsOf: data)
     }
 
     /// Gathers Claude Code's output line by line until the reply to `get_usage` comes.

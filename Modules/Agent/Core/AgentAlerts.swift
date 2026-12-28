@@ -73,4 +73,13 @@ public enum AgentLiveReadout: String, CaseIterable, Sendable {
         let hours = total / 3600, minutes = (total % 3600) / 60, rest = total % 60
         return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
     }
+
+    /// The seconds at which the stopwatch next takes one more digit, and more room beside the
+    /// notch: "9:59" to "10:00", "59:59" to "1:00:00", and at each ten times as many hours.
+    public static func nextWidening(after seconds: TimeInterval) -> TimeInterval {
+        var step: TimeInterval = 600
+        if seconds >= step { step = 3_600 }
+        while seconds >= step { step *= 10 }
+        return step
+    }
 }

@@ -56,3 +56,16 @@ import Testing
         #expect(AgentLiveReadout.stopwatch(-3) == "0:00")
     }
 }
+
+@Suite struct StopwatchWidthTests {
+    @Test func theNotchIsToldOnlyWhenTheStopwatchGrowsLonger() {
+        #expect(AgentLiveReadout.nextWidening(after: 0) == 600)
+        #expect(AgentLiveReadout.nextWidening(after: 599.9) == 600)
+        #expect(AgentLiveReadout.nextWidening(after: 600) == 3_600)
+        #expect(AgentLiveReadout.nextWidening(after: 3_600) == 36_000)
+        #expect(AgentLiveReadout.nextWidening(after: 36_000) == 360_000)
+        for moment in [600.0, 3_600, 36_000] {
+            #expect(AgentLiveReadout.stopwatch(moment).count > AgentLiveReadout.stopwatch(moment - 1).count)
+        }
+    }
+}

@@ -279,7 +279,7 @@ public final class AgentController {
         case .limit:
             value = usage?.fiveHour.map { .meter($0.usedPercent / 100) } ?? .none
         default:
-            value = since.map { .text(AgentLiveReadout.stopwatch(now.timeIntervalSince($0))) } ?? .none
+            value = since.map { .stopwatch(since: $0, text: AgentLiveReadout.stopwatch) } ?? .none
         }
         let names = Set(working.map(\.project)).sorted().joined(separator: ", ")
         notch.setRestingActivity(
@@ -290,11 +290,14 @@ public final class AgentController {
                     valueColor: .agent),
                 detail: "\(L10n.string("agents.notice.working")) · \(names)"),
             id: Self.liveID)
-        if settings.liveReadout == .elapsed, since != nil, liveTicker == nil {
-            let ticker = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+        // The stopwatch counts by itself; the notch is only told again when it needs more room.
+        liveTicker?.invalidate()
+        liveTicker = nil
+        if settings.liveReadout == .elapsed, let since {
+            let widens = since.addingTimeInterval(AgentLiveReadout.nextWidening(after: now.timeIntervalSince(since)))
+            let ticker = Timer(timeInterval: max(widens.timeIntervalSinceNow, 0) + 0.05, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refreshLive() }
             }
-            ticker.tolerance = 0.1
             RunLoop.main.add(ticker, forMode: .common)
             liveTicker = ticker
         }
