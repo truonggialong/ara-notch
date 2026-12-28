@@ -67,6 +67,10 @@ final class CaptureEditorModel: ObservableObject {
 
     // MARK: - Results
 
+    /// Something is drawn on the picture. Saving and copying close the window, so whatever is on
+    /// an open one is in neither.
+    var hasUnsavedDrawing: Bool { !document.annotations.isEmpty }
+
     var rendered: CGImage? {
         AnnotationDrawing.render(image, annotations: document.annotations)
     }

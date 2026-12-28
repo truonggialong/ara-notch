@@ -36,6 +36,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `CaptureController.openEditor(forImageAt file: URL) -> Bool`
 - `CaptureController.recognizeText(inImageAt file: URL, writingTo output: URL)`
 - `CaptureController.renderSample(ontoImageAt file: URL, writingTo output: URL)`
+- `onProblem`: báo việc không làm được. `confirmsClosingEditors()`: hỏi về từng ảnh đang vẽ dở trước khi thoát app.
 
 ## Ghi chú cho người sửa
 
@@ -79,3 +80,5 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 
 - 2026-12-27 — chụp khi chưa có quyền Ghi màn hình chỉ ra hình nền mà không nói gì. Sửa: hỏi quyền trước khi chụp (`ScreenPermission`), có nút mở Cài đặt hệ thống, và "Vẫn chụp" phòng khi macOS chưa báo quyền vừa cấp cho app đang chạy — `CapturePermissionTests`; hộp hỏi chưa thử tay.
 - 2026-12-28 — hộp hỏi quyền Ghi màn hình đã thử tay: hiện đúng, Huỷ thì không chụp gì; nay đứng trước notch.
+- 2026-12-28 — chụp cuộn khi thiếu quyền Trợ năng chỉ ra một khung. Sửa: hỏi trước (`ScrollPermission`) — `CapturePermissionTests`.
+- 2026-12-28 — vẽ trên ảnh rồi đóng cửa sổ là mất. Sửa: hỏi Lưu, Huỷ, Bỏ — `UnsavedDrawingTests`.

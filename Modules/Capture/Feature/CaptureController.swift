@@ -35,7 +35,14 @@ public final class CaptureController {
     private let shortcuts: ShortcutCenter
     private var cancellables = Set<AnyCancellable>()
     /// Open editor windows, kept alive until they close.
-    private var editors: [NSWindow: NSObjectProtocol] = [:]
+    private var editors: [NSWindow: OpenEditor] = [:]
+
+    private struct OpenEditor {
+        let closing: NSObjectProtocol
+        /// The window holds its delegate weakly.
+        let guardian: UnsavedChangesGuard
+    }
+
     private(set) var isCapturing = false
     private let pasteboard: NSPasteboard
     /// Kept while the system's colour loupe is on screen.
@@ -48,6 +55,10 @@ public final class CaptureController {
     private var scrollSession: ScrollCaptureSession?
     /// Whether a capture may go ahead; tests put their own here.
     var isAllowedToCapture: @MainActor () -> Bool = { ScreenPermission.check() }
+    /// Whether a page may be scrolled from here; tests put their own here.
+    var isAllowedToScroll: @MainActor () -> Bool = { ScrollPermission.check() }
+    /// Told when something could not be done, and why; the app shows it by the notch.
+    public var onProblem: ((NotchProblem) -> Void)?
 
     public init(settings: CaptureSettings, shortcuts: ShortcutCenter, pasteboard: NSPasteboard = .general) {
         self.settings = settings
@@ -104,8 +115,10 @@ public final class CaptureController {
 
     private func finishCaptureText(_ text: String) {
         guard !text.isEmpty else {
-            NSSound.beep()
-            onNotice?("text.viewfinder", L10n.string("capture.notice.noText"))
+            onProblem?(NotchProblem(
+                id: "capture.noText", mark: L10n.string("settings.section.capture"),
+                title: L10n.string("problem.capture.noText.title"), reason: L10n.string("problem.capture.noText.reason"),
+                step: .init(L10n.string("problem.step.captureAgain")) { [weak self] in self?.captureText() }))
             return
         }
         pasteboard.clearContents()
@@ -155,7 +168,7 @@ public final class CaptureController {
     /// Lets the user drag out a region over a page, then scrolls that page and joins what
     /// passes through the region into one tall picture.
     public func captureScrolling() {
-        guard !isCapturing, isAllowedToCapture() else { return }
+        guard !isCapturing, isAllowedToCapture(), isAllowedToScroll() else { return }
         isCapturing = true
         regionSelector.select { [weak self] rect in
             guard let self else { return }
@@ -231,6 +244,17 @@ public final class CaptureController {
         try? data.write(to: output)
     }
 
+    /// Asks before what was drawn on a picture is lost with its window.
+    static func guardian(of model: CaptureEditorModel) -> UnsavedChangesGuard {
+        UnsavedChangesGuard(hasChanges: { model.hasUnsavedDrawing }, save: { model.save() })
+    }
+
+    /// Before the app quits: asks about each picture drawn on and not saved. False when quitting
+    /// is to wait.
+    public func confirmsClosingEditors() -> Bool {
+        UnsavedChangesGuard.closeAll(Array(editors.keys))
+    }
+
     private func openEditor(for image: CGImage) {
         // A capture of a Retina display has two pixels per point; then shrink to fit if needed.
         let backing = NSScreen.main?.backingScaleFactor ?? 2
@@ -252,15 +276,18 @@ public final class CaptureController {
             height: min(model.displaySize.height, Self.maximumDisplaySize.height) + CaptureEditorView.toolbarHeight))
         window.center()
         model.onClose = { [weak window] in window?.close() }
+        let guardian = Self.guardian(of: model)
+        window.delegate = guardian
 
-        editors[window] = NotificationCenter.default.addObserver(
+        let closing = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: window, queue: .main
         ) { [weak self, weak window] _ in
             MainActor.assumeIsolated {
-                guard let self, let window, let observer = self.editors.removeValue(forKey: window) else { return }
-                NotificationCenter.default.removeObserver(observer)
+                guard let self, let window, let editor = self.editors.removeValue(forKey: window) else { return }
+                NotificationCenter.default.removeObserver(editor.closing)
             }
         }
+        editors[window] = OpenEditor(closing: closing, guardian: guardian)
         // An accessory app is not frontmost by default, so activate before showing.
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

@@ -38,6 +38,24 @@ enum ScreenPermission {
     }
 }
 
+/// A scrolling capture turns the page itself, which macOS allows only with Accessibility: without
+/// it the page stays where it is and the picture is a single frame.
+@MainActor
+enum ScrollPermission {
+    static func check() -> Bool {
+        guard !AXIsProcessTrusted() else { return true }
+        let alert = NSAlert()
+        alert.messageText = L10n.string("capture.scrollPermission.title")
+        alert.informativeText = L10n.string("capture.scrollPermission.detail")
+        alert.addButton(withTitle: L10n.string("capture.permission.open"))
+        alert.addButton(withTitle: L10n.string("capture.permission.cancel"))
+        if alert.runInFrontOfNotch() == .alertFirstButtonReturn {
+            AccessibilityPermission.shared.openSettings()
+        }
+        return false
+    }
+}
+
 /// Takes a picture of a part of the screen with the system's own capture tool, which brings
 /// its own selection crosshair.
 @MainActor
