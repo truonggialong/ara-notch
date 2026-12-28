@@ -60,3 +60,4 @@ Trợ năng (di chuyển cửa sổ của app khác).
 Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 
 - 2026-12-27 — app đang kéo cửa sổ bị treo thì mỗi câu hỏi Trợ năng giữ notch tới sáu giây. Sửa: chờ tối đa 0,25 giây khi hỏi, 1 giây khi đổi cửa sổ, và thôi hỏi trong lần kéo đó khi app không trả lời — không có test tự động, chưa thử với app treo thật.
+- 2026-12-28 — đo với một app mẫu bị treo: câu hỏi với thời hạn 0,25 giây trả về sau 0,27 giây (mặc định của macOS là 1,50 giây). Chưa thử kéo cửa sổ thật của app treo.
