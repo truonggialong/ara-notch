@@ -127,6 +127,7 @@
 "settings.clipboard.backup.exported" = "Đã xuất bản sao lưu.";
 "settings.clipboard.backup.exportedWithoutLocked" = "Đã xuất bản sao lưu. %d board đang khoá không có trong đó: nội dung của chúng chỉ mở được bằng mật mã trên máy này.";
 "settings.clipboard.backup.restored" = "Đã nhập %d mục mới; %d mục đã có sẵn; %d board mới.";
+"settings.clipboard.backup.overLimit" = "%d mục cũ hơn không còn chỗ vì vượt số mục tối đa.";
 "settings.clipboard.backup.error.notABackup" = "Tệp này không phải bản sao lưu của AraNotch.";
 "settings.clipboard.backup.error.newer" = "Bản sao lưu này được tạo bởi phiên bản AraNotch mới hơn.";
 "settings.clipboard.backup.error.other" = "Không thực hiện được: %@";
@@ -814,6 +815,7 @@
 "uninstall.confirm" = "Gỡ";
 "uninstall.cancel" = "Huỷ";
 "uninstall.failed" = "Không gỡ được hết";
+"uninstall.keychain" = "Mã của board khoá vẫn còn trong Chuỗi khoá (com.aranotch.app.vault).";
 
 /* Settings, laid out again (0.19.0) */
 "settings.section.pages" = "Trang notch";

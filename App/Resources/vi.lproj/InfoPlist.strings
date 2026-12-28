@@ -1,0 +1,5 @@
+/* Câu macOS hiện khi hỏi quyền. Đổi câu trong Info.plist thì đổi cả ở đây. */
+"NSBluetoothAlwaysUsageDescription" = "AraNotch báo trên notch khi một thiết bị Bluetooth kết nối hoặc ngắt kết nối.";
+"NSCalendarsFullAccessUsageDescription" = "AraNotch hiện sự kiện hôm nay trên notch và báo trước khi cuộc họp bắt đầu.";
+"NSAppleEventsUsageDescription" = "AraNotch đọc và ghi ghi chú của bạn trong app Notes.";
+"NSRemindersFullAccessUsageDescription" = "AraNotch hiện các lời nhắc chưa xong trên notch và cho bạn đánh dấu đã xong.";

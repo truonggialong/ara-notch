@@ -1,0 +1,5 @@
+/* What macOS shows when it asks for a permission. The same words as in Info.plist. */
+"NSBluetoothAlwaysUsageDescription" = "AraNotch shows a notice on the notch when a Bluetooth device connects or disconnects.";
+"NSCalendarsFullAccessUsageDescription" = "AraNotch shows today's events on the notch and announces a meeting shortly before it starts.";
+"NSAppleEventsUsageDescription" = "AraNotch reads and writes your notes in Notes.";
+"NSRemindersFullAccessUsageDescription" = "AraNotch shows your open reminders on the notch and lets you mark them as completed.";

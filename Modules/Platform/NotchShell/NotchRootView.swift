@@ -294,6 +294,7 @@ struct NotchRootView: View {
             .scaleEffect(scale)
             .frame(width: width, height: model.closedSize.height)
             .drawingGroup()
+            .araSpinsInPlace()
             .padding(.horizontal, padding)
     }
 

@@ -53,6 +53,9 @@ public struct AraGlance {
         case done
         /// A few words: a name, a number that matters.
         case text(String)
+        /// The time since a moment, written by `text` from the seconds gone by. It keeps itself up
+        /// to date once a second: whoever shows it only shows it again when the text grows longer.
+        case stopwatch(since: Date, text: @Sendable (TimeInterval) -> String)
         /// The colour just copied.
         case swatch(Color)
         /// A small picture: an image copied, a site's icon.
@@ -104,6 +107,13 @@ public struct AraGlance {
         return min(ceil((text as NSString).size(withAttributes: [.font: font]).width), longestText)
     }
 
+    /// The room for digits that change: every digit is as wide as any other, so the sides of the
+    /// notch stay still while they count.
+    private static func countingWidth(_ text: String) -> CGFloat {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        return min(ceil((text as NSString).size(withAttributes: [.font: font]).width), longestText)
+    }
+
     var leadingWidth: CGFloat {
         Self.iconSize + (leading.map { Self.gap + Self.width($0) } ?? 0)
     }
@@ -117,6 +127,7 @@ public struct AraGlance {
         case .light: 8
         case .done: Self.iconSize
         case let .text(text): Self.width(text)
+        case let .stopwatch(since, text): Self.countingWidth(text(max(Date().timeIntervalSince(since), 0)))
         case .swatch: 16
         case .picture: 22
         case let .count(n): CGFloat(min(max(n, 1), 9)) * 8
@@ -161,7 +172,7 @@ struct AraGlanceLeading: View {
         HStack(spacing: AraGlance.gap) {
             icon
                 .foregroundStyle(glance.color.color)
-                .modifier(AraGlanceMotion(motion: reduceMotion ? .none : glance.motion, phase: beat.phase))
+                .modifier(AraGlanceMotion(motion: reduceMotion || spins ? .none : glance.motion, phase: beat.phase))
             if let leading = glance.leading {
                 Text(leading)
                     .font(.system(size: 12, weight: .semibold))
@@ -170,13 +181,22 @@ struct AraGlanceLeading: View {
                     .lineLimit(1)
             }
         }
-        .onAppear { if glance.motion != .none, !reduceMotion { beat.start() } }
+        .onAppear { if glance.motion != .none, !spins, !reduceMotion { beat.start() } }
         .onDisappear { beat.stop() }
+    }
+
+    /// A pictogram that turns, for as long as it shows, turns by itself; the short motions of a
+    /// notice are kept in time by `beat`.
+    private var spins: Bool {
+        if case .pictogram = glance.icon { return glance.motion == .spin }
+        return false
     }
 
     @ViewBuilder
     private var icon: some View {
         switch glance.icon {
+        case let .pictogram(p) where spins && !reduceMotion:
+            AraSpinPlace(pictogram: p, color: glance.color.color, size: AraGlance.iconSize)
         case let .pictogram(p):
             AraPictogramView(p, size: AraGlance.iconSize)
         case let .image(image):
@@ -245,6 +265,15 @@ struct AraGlanceValue: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: AraGlance.longestText, alignment: .trailing)
+        case let .stopwatch(since, text):
+            TimelineView(.periodic(from: since, by: 1)) { timeline in
+                Text(text(max(timeline.date.timeIntervalSince(since), 0)))
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(glance.valueColor.map(\.color) ?? AraPalette.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
         case let .swatch(color):
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(color)

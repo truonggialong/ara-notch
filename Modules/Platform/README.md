@@ -120,6 +120,7 @@ Không cần quyền nào. `PointerMonitor` theo dõi chuột toàn cục không
 - `Modules/Platform/NotchShell/Design/AraPalette.swift` — One of the colours mixed in beside the black, the white and the orange: each page of the notch has one, and so has each kind of clip.
 - `Modules/Platform/NotchShell/Design/AraPaper.swift` — A small caption: what the things under or beside it are.
 - `Modules/Platform/NotchShell/Design/AraPickers.swift` — Names typed before, for features that do not see the core module.
+- `Modules/Platform/NotchShell/Design/AraSpinningPictogram.swift` — Hình xoay cạnh notch, do hệ thống tự xoay (Core Animation) thay vì SwiftUI vẽ lại từng khung.
 - `Modules/Platform/NotchShell/Design/AraQuickLook.swift` — Shows files in the system's Quick Look panel, the one the space bar opens in Finder.
 - `Modules/Platform/NotchShell/Design/AraScale.swift`
 - `Modules/Platform/NotchShell/Design/AraSettingsKit.swift` — A group of related switches in Settings shown as one row of chips: a lit chip is on.
@@ -149,6 +150,7 @@ Không cần quyền nào. `PointerMonitor` theo dõi chuột toàn cục không
 - `Modules/Platform/NotchShell/PointerMonitor.swift` — Reports pointer movement, clicks and scrolling, whichever app they are delivered to.
 - `Modules/Platform/NotchShell/ShellSettings.swift` — Observable settings for the shell; every change is written through to the store.
 - `Modules/Platform/NotchShell/ShortcutCenter.swift` — The app's global shortcuts in one place: which keys they are (the user can change or remove each one), what they do, and whether the system accepted them.
+- `Modules/Platform/NotchShell/KeyboardLayout.swift` — Phím nào gõ ra một chữ khi giữ ⌘, theo bố cục bàn phím đang dùng.
 - `Modules/Platform/NotchCore/ScrollLayout.swift` — Mép cuộn còn nội dung (`ScrollEdges`), cách xếp khay hàng đều hoặc cuộn ngang (`RailLayout`), cú bấm thông báo có hiệu lực (`NoticeClick`), giá trị thanh trượt và lăn chuột (`SliderValue`).
 - `Modules/Platform/NotchShell/Design/AraRail.swift` — Mép cuộn mờ (`araScrollEdgeFade`), khay hàng đều hoặc cuộn ngang (`AraRail`), chữ số lăn theo chiều đếm (`araRollingDigits`).
 
@@ -191,3 +193,7 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — ẩn notch rồi tạo ghi chú mới thì notch mở mà không thấy. Sửa: `open()` hiện lại notch trước khi mở — `OpeningHiddenNotchTests`.
 - 2026-12-28 — việc không làm được chỉ kêu bíp. Thêm mẫu báo lỗi chung `NotchProblem` — `NotchProblemTests`, `NotchProblemWordingTests`.
 - 2026-12-28 — chữ và biểu tượng nhỏ tới 7 điểm. Sửa: cỡ nhỏ nhất `AraType.smallest` — `SmallestTypeTests`.
+- 2026-12-28 — ⌘V và ⌘C app gửi đi sai phím trên bàn phím Dvorak. Thêm `KeyboardLayout.keyCode(for:else:)`, Clipboard và Translate dùng chung — `KeyboardLayoutTests`.
+- 2026-12-28 — tệp tạm của Xem nhanh nằm lại trên đĩa. Sửa: `AraQuickLook.temporaryFile(named:holding:)` chỉ giữ tệp đang xem, xoá khi đóng và khi mở app — `QuickLookFilesTests`.
+- 2026-12-28 — thêm `AraGlance.Value.stopwatch(since:text:)`: đồng hồ cạnh notch tự chạy, không phải gửi lại cả hoạt động mỗi giây — `StopwatchWidthTests` (Agent).
+- 2026-12-28 — hình xoay cạnh notch được vẽ lại 30 lần mỗi giây, mỗi lần dựng lại cả notch trên từng màn hình. Sửa: `AraSpinningPictogram` để hệ thống tự xoay, đặt trên tấm `drawingGroup` của hai cánh (`araSpinsInPlace`), vì trong tấm đó view của AppKit bị thay bằng biển cấm. Bản debug, một agent đang làm: từ 16–20% CPU còn khoảng 2,4% — `SpinningPictogramTests`, thử tay.

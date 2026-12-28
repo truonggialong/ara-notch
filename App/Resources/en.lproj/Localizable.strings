@@ -127,6 +127,7 @@
 "settings.clipboard.backup.exported" = "Backup exported.";
 "settings.clipboard.backup.exportedWithoutLocked" = "Backup exported. %d locked boards are not in it: their clips open only with the passcode on this Mac.";
 "settings.clipboard.backup.restored" = "Imported %d new clips; %d were already here; %d new boards.";
+"settings.clipboard.backup.overLimit" = "%d older clips did not fit within the most clips kept.";
 "settings.clipboard.backup.error.notABackup" = "This file is not an AraNotch backup.";
 "settings.clipboard.backup.error.newer" = "This backup was made by a newer version of AraNotch.";
 "settings.clipboard.backup.error.other" = "Could not finish: %@";
@@ -814,6 +815,7 @@
 "uninstall.confirm" = "Remove";
 "uninstall.cancel" = "Cancel";
 "uninstall.failed" = "Some things could not be removed";
+"uninstall.keychain" = "The passcode of the locked boards is still in the keychain (com.aranotch.app.vault).";
 
 /* Settings, laid out again (0.19.0) */
 "settings.section.pages" = "Notch pages";

@@ -7,6 +7,30 @@ public final class AraQuickLook: NSObject, QLPreviewPanelDataSource, QLPreviewPa
     public static let shared = AraQuickLook()
 
     private var urls: [URL] = []
+    private var closing: NSObjectProtocol?
+
+    /// Files written only to be shown: the text of a clip has no file of its own. They hold what
+    /// the user copied, so they go when the panel closes, and any left by a crash go at launch.
+    public nonisolated static let temporaryFolder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("AraNotch-preview", isDirectory: true)
+
+    /// Writes a file to be shown, in place of any written before. Nil when it cannot be written.
+    public nonisolated static func temporaryFile(named name: String, holding data: Data) -> URL? {
+        removeTemporaryFiles()
+        let file = temporaryFolder.appendingPathComponent(name)
+        do {
+            try FileManager.default.createDirectory(
+                at: temporaryFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try data.write(to: file)
+            return file
+        } catch {
+            return nil
+        }
+    }
+
+    public nonisolated static func removeTemporaryFiles() {
+        try? FileManager.default.removeItem(at: temporaryFolder)
+    }
 
     public var isShowing: Bool {
         QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
@@ -20,6 +44,11 @@ public final class AraQuickLook: NSObject, QLPreviewPanelDataSource, QLPreviewPa
             return
         }
         self.urls = existing
+        if closing == nil {
+            closing = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: panel, queue: .main
+            ) { _ in AraQuickLook.removeTemporaryFiles() }
+        }
         panel.dataSource = self
         panel.delegate = self
         panel.reloadData()
@@ -43,6 +72,7 @@ public final class AraQuickLook: NSObject, QLPreviewPanelDataSource, QLPreviewPa
     public func close() {
         guard isShowing else { return }
         QLPreviewPanel.shared().orderOut(nil)
+        Self.removeTemporaryFiles()
     }
 
     public nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
