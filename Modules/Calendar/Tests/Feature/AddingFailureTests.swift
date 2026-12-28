@@ -43,4 +43,21 @@ import Testing
         #expect(CalendarController.failureMark(isEvent: true) == L10n.string("page.calendar.title"))
         #expect(CalendarController.failureMark(isEvent: false) == L10n.string("calendar.done.mark"))
     }
+
+    /// Every key typed in a reminder's editor asked the calendar for the whole day again.
+    @Test func typingInAReminderDoesNotReadTheCalendarAgain() async throws {
+        let controller = makeController()
+        var readings = 0
+        controller.readEvents = { _, _ in
+            readings += 1
+            return []
+        }
+        for text in ["G", "Gọ", "Gọi", "Gọi L", "Gọi Lan"] {
+            controller.viewModel.editing = ReminderDetail(
+                id: "a", title: text, notes: "", due: nil, dueHasTime: false, repeats: .never, alertMinutes: nil,
+                priority: .none, listID: "")
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(readings == 1)
+    }
 }

@@ -109,6 +109,8 @@ public final class CalendarController {
     let viewModel = CalendarViewModel()
     /// Made on first use, so an app that never shows the calendar never touches the store.
     private lazy var source = AgendaSource()
+    /// Reads the calendars; a test counts how often.
+    lazy var readEvents: (Date, Date) -> [AgendaEvent] = { [unowned self] start, end in source.events(from: start, to: end) }
     /// Write a new event and a new reminder; nil when done. Tests put their own here, so the
     /// real calendars are left alone.
     lazy var writeEvent: (EventDraft, (start: Date, end: Date)) -> ReminderFailure? = { [unowned self] draft, interval in
@@ -206,7 +208,7 @@ public final class CalendarController {
         viewModel.$editing
             .removeDuplicates()
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.refreshTimeline() }
+            .sink { [weak self] _ in self?.redrawTimeline() }
             .store(in: &cancellables)
         viewModel.onEditReminder = { [weak self] reminder in self?.toggleEditing(reminder) }
         viewModel.onSaveEditing = { [weak self] in self?.saveEditing() }
@@ -433,7 +435,7 @@ public final class CalendarController {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: day)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
-        let found = isSimulated ? events : source.events(from: start, to: end)
+        let found = isSimulated ? events : readEvents(start, end)
         return DayAgenda.events(on: start, from: found, calendar: calendar)
     }
 
@@ -481,19 +483,42 @@ public final class CalendarController {
         markDays(ofMonthContaining: viewModel.selectedDay ?? Date())
     }
 
-    /// Lays the day on show out as a chart: its events and the reminders that belong to it.
+    /// The events of the day on the chart, as last read.
+    private var chartEvents: [AgendaEvent] = []
+    private var chartDay: Date?
+
+    /// Reads the events of the day on show and lays it out as a chart, with its reminders.
     private func refreshTimeline() {
+        let day = viewModel.selectedDay ?? Calendar.current.startOfDay(for: Date())
+        chartEvents = eventsOn(day)
+        chartDay = day
+        drawTimeline(day: day)
+    }
+
+    /// Draws the chart again with what is being typed or chosen in a reminder's editor. The
+    /// events are not read again: that asked the calendar once for every key pressed.
+    private func redrawTimeline() {
+        let day = viewModel.selectedDay ?? Calendar.current.startOfDay(for: Date())
+        guard day == chartDay else { return refreshTimeline() }
+        drawTimeline(day: day)
+    }
+
+    private func drawTimeline(day: Date) {
         let now = Date()
-        let day = viewModel.selectedDay ?? Calendar.current.startOfDay(for: now)
-        let dayEvents = eventsOn(day)
+        let dayEvents = chartEvents
         // What is being chosen in a reminder's editor shows at once, before Done.
         let completed = completedReminders
         let timeline = DayTimeline.previewing(
             viewModel.editing, day: day, events: dayEvents, reminders: allReminders, completed: completed,
             estimates: estimates, now: now, calendar: .current)
-        viewModel.doneReminders = Dictionary(completed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        viewModel.timelineEvents = Dictionary(dayEvents.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        viewModel.timelineReminders = Dictionary(allReminders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Only what changed is set: each of these redraws the page.
+        func set<Value: Equatable>(_ values: [(String, Value)], _ path: ReferenceWritableKeyPath<CalendarViewModel, [String: Value]>) {
+            let byID = Dictionary(values, uniquingKeysWith: { first, _ in first })
+            if byID != viewModel[keyPath: path] { viewModel[keyPath: path] = byID }
+        }
+        set(completed.map { ($0.id, $0) }, \.doneReminders)
+        set(dayEvents.map { ($0.id, $0) }, \.timelineEvents)
+        set(allReminders.map { ($0.id, $0) }, \.timelineReminders)
         if timeline != viewModel.timeline {
             viewModel.timeline = timeline
         }

@@ -101,3 +101,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — sự kiện không lưu được thì thông báo lại đề "Lời nhắc". Sửa: `failureMark(isEvent:)` — `theNoticeNamesWhatWasNotSaved`, thử tay.
 - 2026-12-28 — vạch giờ lệch vài điểm ở cỡ notch lớn hơn 100%. Sửa: nhân khoảng cách với cỡ notch — thử tay.
 - 2026-12-28 — lỗi khi sửa lời nhắc dùng mẫu báo lỗi chung; thiếu quyền có nút mở Cài đặt; lời của macOS chỉ vào nhật ký — `AddingFailureTests`.
+- 2026-12-28 — mỗi phím gõ khi sửa lời nhắc đọc lại lịch một lần. Sửa: vẽ lại từ sự kiện đã đọc (`redrawTimeline`) — `AddingFailureTests.typingInAReminderDoesNotReadTheCalendarAgain`.
