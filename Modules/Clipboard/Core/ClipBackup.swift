@@ -119,8 +119,11 @@ public struct ClipBackupSummary: Equatable, Sendable {
     /// Entries that could not be used: empty, too large, or of an unknown kind.
     public var itemsSkipped: Int
     public var boardsAdded: Int
+    /// Clips there was no room for: older than the newest ones the history may hold.
+    public var itemsOverLimit: Int
 
-    public init(itemsAdded: Int, itemsAlreadyPresent: Int, itemsSkipped: Int, boardsAdded: Int) {
+    public init(itemsAdded: Int, itemsAlreadyPresent: Int, itemsSkipped: Int, boardsAdded: Int, itemsOverLimit: Int = 0) {
+        self.itemsOverLimit = itemsOverLimit
         self.itemsAdded = itemsAdded
         self.itemsAlreadyPresent = itemsAlreadyPresent
         self.itemsSkipped = itemsSkipped

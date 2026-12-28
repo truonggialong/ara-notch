@@ -7,7 +7,6 @@ import ApplicationServices
 final class PasteKeyTap {
     /// Marks key events this app posts itself, so its own pastes are not taken for the user's.
     static let ownEventMarker: Int64 = 0x4152_4E50 /* 'ARNP' */
-    private static let vKeyCode: Int64 = 9
 
     /// Called on the main thread, before the paste reaches the app in front.
     var onPaste: (() -> Void)?
@@ -61,12 +60,12 @@ final class PasteKeyTap {
             return
         }
         guard type == .keyDown,
-              event.getIntegerValueField(.keyboardEventKeycode) == Self.vKeyCode,
+              event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl]) == .maskCommand,
               event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
               event.getIntegerValueField(.eventSourceUserData) != Self.ownEventMarker
         else { return }
-        let flags = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
-        guard flags == .maskCommand else { return }
+        // Asked last: only a key pressed with Command needs the layout looked at.
+        guard event.getIntegerValueField(.keyboardEventKeycode) == Int64(Paster.vKeyCode) else { return }
         onPaste?()
     }
 }

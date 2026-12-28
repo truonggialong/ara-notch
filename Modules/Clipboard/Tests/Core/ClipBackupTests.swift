@@ -94,6 +94,36 @@ private func fill(_ store: ClipboardStore) throws {
         }
     }
 
+    /// Clips of an old backup were taken away by the clean-up at once, after "5 added".
+    @Test func aRestoredClipIsNotTooOldOnTheDayItComesBack() throws {
+        try withStore { original in
+            try original.add(.text("cũ"), source: notes, at: date(10))
+            let backup = try original.makeBackup(at: date(100))
+            try withStore { store in
+                try store.restore(backup, at: date(1_000))
+                try #expect(store.deleteUnpinned(olderThan: date(900), countingRestores: true) == 0)
+                // Its own date stands, for the order and for clearing by hand.
+                try #expect(store.items().map(\.lastUsedAt) == [date(10)])
+                try #expect(store.deleteUnpinned(olderThan: date(1_100), countingRestores: true) == 1)
+            }
+        }
+    }
+
+    @Test func clipsThereIsNoRoomForAreNotCountedAsAdded() throws {
+        try withStore { original in
+            for index in 0..<4 { try original.add(.text("clip \(index)"), source: notes, at: date(Double(index))) }
+            let backup = try original.makeBackup(at: date(100))
+            try withStore { store in
+                try store.setMaxItems(3)
+                try store.add(.text("mới"), source: notes, at: date(500))
+                let summary = try store.restore(backup, at: date(600))
+                #expect(summary.itemsAdded == 2)
+                #expect(summary.itemsOverLimit == 2)
+                try #expect(store.items().count == 3)
+            }
+        }
+    }
+
     @Test func restoringTwiceAddsNothingNew() throws {
         try withStore { store in
             try fill(store)

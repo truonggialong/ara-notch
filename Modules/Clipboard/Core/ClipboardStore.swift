@@ -116,6 +116,9 @@ public final class ClipboardStore {
                 try addColumn("title", "TEXT", to: "items")
                 try addColumn("ocr_text", "TEXT", to: "items")
             }
+            // When a clip came back from a backup. The version stays: 1.1.0 reads a file with this
+            // column as well as one without.
+            try addColumn("restored_at", "REAL", to: "items")
             // Version 4 added boards and version 5 the vault; creating them is harmless on a fresh store too.
             try createBoardTables()
             try addColumn("is_locked", "INTEGER NOT NULL DEFAULT 0", to: "boards")
@@ -388,9 +391,12 @@ public final class ClipboardStore {
     }
 
     /// Deletes unpinned clips last used before `cutoff`, with their files. Returns how many.
+    /// - Parameter countingRestores: a clip brought back from a backup counts as used on that day,
+    ///   so that cleaning up by age does not take it away again at once.
     @discardableResult
-    public func deleteUnpinned(olderThan cutoff: Date) throws -> Int {
-        let expired = "\(Self.isUnpinned) AND last_used_at < ?"
+    public func deleteUnpinned(olderThan cutoff: Date, countingRestores: Bool = false) throws -> Int {
+        let age = countingRestores ? "MAX(last_used_at, COALESCE(restored_at, 0))" : "last_used_at"
+        let expired = "\(Self.isUnpinned) AND \(age) < ?"
         let bound: [SQLiteValue] = [.real(cutoff.timeIntervalSince1970)]
         let rows = try database.query("SELECT \(Self.blobColumns) FROM items WHERE \(expired)", bound)
         guard !rows.isEmpty else { return 0 }
@@ -418,6 +424,19 @@ public final class ClipboardStore {
     public func items() throws -> [ClipItem] {
         try database.query("SELECT \(Self.columns) FROM items WHERE is_encrypted = 0 \(Self.newestFirst)")
             .compactMap(Self.makeItem)
+    }
+
+    /// The history, newest first, reading again only the clips that are new or named in `changed`;
+    /// the others are taken from `known`, as they were last read.
+    public func items(reusing known: [ClipItem], changed: Set<Int64>) throws -> [ClipItem] {
+        let order = try database.query("SELECT id FROM items WHERE is_encrypted = 0 \(Self.newestFirst)").compactMap { $0[0].int64 }
+        let kept = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let unread = order.filter { kept[$0] == nil || changed.contains($0) }
+        // Most of the history to be read: once for all is quicker than one by one.
+        guard unread.count <= max(order.count / 4, 8) else { return try items() }
+        var read: [Int64: ClipItem] = [:]
+        for id in unread { read[id] = try storedItem(id: id) }
+        return order.compactMap { read[$0] ?? kept[$0] }
     }
 
     public func linkImageData(for item: ClipItem) -> Data? {

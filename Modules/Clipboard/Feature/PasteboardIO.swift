@@ -58,6 +58,21 @@ enum PasteboardWriter {
     static func write(
         _ item: ClipItem, imageData: Data?, rich: ClipRichData? = nil, to pasteboard: NSPasteboard
     ) -> Bool {
+        guard writeContent(item, imageData: imageData, rich: rich, to: pasteboard) else { return false }
+        if item.isEncrypted {
+            // Asks other clipboard managers not to keep what comes out of a locked board.
+            pasteboard.addTypes([concealed], owner: nil)
+            pasteboard.setString("", forType: concealed)
+        }
+        return true
+    }
+
+    /// The mark password managers put on what they copy; see nspasteboard.org.
+    static let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+
+    private static func writeContent(
+        _ item: ClipItem, imageData: Data?, rich: ClipRichData?, to pasteboard: NSPasteboard
+    ) -> Bool {
         guard !item.isUnreadable else { return false }
         switch item.kind {
         case .image:

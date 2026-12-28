@@ -57,9 +57,11 @@ enum BackupPanels {
     }
 
     static func message(for summary: ClipBackupSummary) -> String {
-        String(
+        let added = String(
             format: L10n.string("settings.clipboard.backup.restored"),
             summary.itemsAdded, summary.itemsAlreadyPresent, summary.boardsAdded)
+        guard summary.itemsOverLimit > 0 else { return added }
+        return added + " " + String(format: L10n.string("settings.clipboard.backup.overLimit"), summary.itemsOverLimit)
     }
 
     static func message(for error: Error) -> String {

@@ -67,6 +67,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `ClipboardController.var assistant: ((_ action: String, _ text: String, _ completion: @escaping @MainActor (String?) -> Void) -> Void)?`
 - `ClipboardController.var assistantActions: [String] = []`
 - `ClipboardController.flushPendingDeletions(all: Bool = false)`
+- `forgetSavedPasscode() -> Bool`: xoá mã board khoá khỏi Chuỗi khoá, khi gỡ app.
 - `confirmsClosingEditors()`: hỏi về từng clip đang sửa dở trước khi thoát app.
 
 ## Ghi chú cho người sửa
@@ -98,6 +99,7 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - `Modules/Clipboard/Core/ClipImageData.swift` — How a copied picture is kept.
 - `Modules/Clipboard/Core/ClipKindTally.swift` — How many clips there are of each kind, for the row of kind chips on the clipboard page.
 - `Modules/Clipboard/Core/ClipLibrary.swift` — What the Library window lists: everything, or the clips of one kind, source app or board.
+- `Modules/Clipboard/Core/ImageTextQueue.swift` — Ảnh nào được đọc chữ tiếp theo; mỗi ảnh chỉ một lần trong một lượt chạy.
 - `Modules/Clipboard/Core/ClipModels.swift` — Something just read from the pasteboard, before it is stored.
 - `Modules/Clipboard/Core/ClipMultiSelection.swift` — Which clips of a list are selected, the way a file list selects: a click picks one, Command-click adds or removes one, Shift-click picks a range.
 - `Modules/Clipboard/Core/LibraryKeys.swift` — Mỗi phím mũi tên đi bao nhiêu clip trong Thư viện: một hàng thẻ, một thẻ, hay một dòng.
@@ -158,6 +160,7 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - `Modules/Clipboard/Feature/PasteboardWatcher.swift` — Notices when the pasteboard changes.
 - `Modules/Clipboard/Feature/Paster.swift` — Sends ⌘V to the app the user is working in.
 - `Modules/Clipboard/Feature/VaultTouchID.swift` — Where the passcode of the locked boards is kept for the fingerprint: one item in the user's login keychain, per data folder.
+- `Modules/Clipboard/Feature/VaultLockTriggers.swift` — Báo khi người dùng rời máy: khoá màn hình, máy hay màn hình ngủ, đổi người dùng.
 - `Modules/Clipboard/MCP/ClipboardMCPServer.swift` — A Model Context Protocol server that lets an AI agent read the clipboard history.
 - `Modules/Clipboard/aranotch-mcp/main.swift`
 
@@ -170,6 +173,8 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - Công cụ sửa văn bản không dùng được cho mục trong board bị khoá (kết quả sẽ nằm ngoài két, không mã hoá), và không giữ định dạng RTF, HTML của mục gốc.
 - Công cụ sửa văn bản chỉ có trong menu chuột phải, chưa có phím tắt.
 - Bản sao lưu không mã hoá và không chứa board bị khoá cùng các mục trong đó. Khi nhập, không mục nào được ghim vào board đang bị khoá.
+- Mục nhập từ bản sao lưu được tính tuổi từ ngày nhập khi tự dọn theo ngày (cột `restored_at`, bản 1.1.0 vẫn mở được kho); xoá tay "cũ hơn…" vẫn tính theo ngày dùng cuối.
+- Nhãn "nội dung kín" (`org.nspasteboard.ConcealedType`) chỉ là lời đề nghị: app clipboard khác có thể bỏ qua.
 - Bản sao lưu là một tệp JSON nạp trọn vào bộ nhớ; lịch sử có nhiều ảnh lớn sẽ cho tệp lớn.
 - Library không hiện board bị khoá và các mục trong két, kể cả khi két đang mở.
 - Return trong Library chép clip chứ không dán: Library đang ở trước nên lệnh dán sẽ rơi vào chính ô tìm của nó.
@@ -217,3 +222,10 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — sửa clip rồi đóng cửa sổ là mất. Sửa: hỏi Lưu, Huỷ, Bỏ, kể cả khi bấm Esc — `ClipEditorWindowTests`.
 - 2026-12-28 — VoiceOver không nhận ra clip là nút, Thư viện không đi được bằng mũi tên. Sửa: `clipAccessibility`, `LibraryKeys` — `LibraryKeysTests`.
 - 2026-12-28 — 13 chỗ chỉ kêu bíp nay nói rõ việc gì, vì sao, làm gì tiếp — thử tay.
+- 2026-12-28 — ảnh mất tệp mà kho không ghi được thì app đọc chữ của ảnh đó mãi. Sửa: `ImageTextQueue` — `ImageTextQueueTests`.
+- 2026-12-28 — board khoá đang mở vẫn mở tới 5 phút sau khi khoá màn hình. Sửa: `VaultLockTriggers`, `lockVaultOnLeaving` — `LeavingTheMacTests`.
+- 2026-12-28 — clip chép từ board khoá không có nhãn "nội dung kín". Sửa ở `PasteboardWriter` — `ConcealedCopyTests`.
+- 2026-12-28 — nhập bản sao lưu cũ khi bật tự dọn thì clip bị xoá lại ngay. Sửa: cột `restored_at`; lời báo chỉ đếm mục còn giữ và nói số mục vượt giới hạn — `ClipBackupTests`.
+- 2026-12-28 — mỗi lần chép đọc lại cả lịch sử. Sửa: `items(reusing:changed:)`, `performOnClips` chỉ đọc clip đổi — `ClipboardStorePerformanceTests`, `HistoryUpdateTests`.
+- 2026-12-28 — gỡ app và xoá dữ liệu vẫn để lại mã board khoá trong Chuỗi khoá. Sửa: `forgetSavedPasscode` — chưa thử tay việc gỡ thật.
+- 2026-12-28 — ⌘V sai phím trên bàn phím Dvorak, cả khi tự dán và khi nghe ⌘V. Sửa: `KeyboardLayout` — `KeyboardLayoutTests`; chưa thử tay.

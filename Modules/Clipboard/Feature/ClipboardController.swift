@@ -15,7 +15,7 @@ public final class ClipboardController {
     private let vaultKeychain: VaultKeychain
     private let notch: NotchController
     private let pasteboard: NSPasteboard
-    private let viewModel = ClipboardViewModel()
+    let viewModel = ClipboardViewModel()
     private let watcher: PasteboardWatcher
     /// Small copies of the pictures on show; at most this much memory, the oldest let go first.
     private let thumbnails: NSCache<NSString, NSImage> = {
@@ -23,6 +23,8 @@ public final class ClipboardController {
         cache.totalCostLimit = 48 * 1024 * 1024
         return cache
     }()
+    /// The history as last read, clips waiting to be deleted included.
+    private var history: [ClipItem] = []
     private var pendingDeletions = PendingDeletions()
     private var deletionTimer: Timer?
     /// Quick Look is coming up: the panel is about to stop being the key window for that
@@ -56,6 +58,7 @@ public final class ClipboardController {
     /// How long the vault stays unlocked after the passcode was entered.
     private static let vaultAutoLockInterval: TimeInterval = 300
     private var vaultLockTimer: Timer?
+    private let vaultLockTriggers = VaultLockTriggers()
 
     /// Links whose preview is being fetched right now, so a quick second copy does not fetch twice.
     private var linkFetchesInFlight = Set<Int64>()
@@ -249,6 +252,9 @@ public final class ClipboardController {
         notch.shortcuts.setHandler(.clipboardPanel) { [weak self] in self?.togglePanel() }
         notch.shortcuts.setNumberRow(ClipboardNumberRows.pinned) { [weak self] number in self?.quickPaste(number: number) }
         notch.shortcuts.setNumberRow(ClipboardNumberRows.recent) { [weak self] number in self?.pasteRecent(number: number) }
+        vaultLockTriggers.start { [weak self] in self?.lockVaultOnLeaving() }
+        // Text shown in Quick Look when the app last stopped short is not left on the disk.
+        AraQuickLook.removeTemporaryFiles()
         schedulePauseEnd()
         settings.$hotKeyEnabled
             .sink { [weak self] isEnabled in self?.notch.shortcuts.setEnabled(isEnabled, for: .clipboardPanel) }
@@ -378,7 +384,10 @@ public final class ClipboardController {
     @discardableResult
     private func add(_ content: ClipContent, rich: ClipRichData?, source: ClipSource, at date: Date = Date()) -> ClipItem? {
         var added: ClipItem?
-        perform { added = try $0.add(content, rich: rich, source: source, at: date) }
+        performOnClips { store in
+            added = try store.add(content, rich: rich, source: source, at: date)
+            return Set([added?.id].compactMap { $0 })
+        }
         return added
     }
 
@@ -576,6 +585,20 @@ public final class ClipboardController {
         }
         RunLoop.main.add(timer, forMode: .common)
         vaultLockTimer = timer
+    }
+
+    /// The user has left the Mac: open boards are locked now rather than when their time is up,
+    /// and a passcode half typed is forgotten.
+    func lockVaultOnLeaving() {
+        viewModel.passcodePrompt = nil
+        guard viewModel.vaultState == .unlocked else { return }
+        lockVault()
+    }
+
+    /// Takes the passcode kept for the fingerprint out of the keychain, for removing AraNotch
+    /// from the Mac. Returns false when it is still there.
+    public func forgetSavedPasscode() -> Bool {
+        vaultKeychain.delete()
     }
 
     private func lockVault() {
@@ -930,7 +953,10 @@ public final class ClipboardController {
 
     private func applyRetention(_ retention: ClipRetention) {
         guard let cutoff = retention.cutoff(from: Date()) else { return }
-        perform { try $0.deleteUnpinned(olderThan: cutoff) }
+        performOnClips {
+            try $0.deleteUnpinned(olderThan: cutoff, countingRestores: true)
+            return []
+        }
     }
 
     /// The history could not be read and a new one was started: said once, at launch, so the
@@ -1070,8 +1096,9 @@ public final class ClipboardController {
             let result = await fetcher.fetch(url)
             guard let self else { return }
             self.linkFetchesInFlight.remove(id)
-            self.perform {
+            self.performOnClips {
                 try $0.setLinkPreview(id: id, title: result.title, imageData: result.imageData, at: Date())
+                return [id]
             }
         }
     }
@@ -1105,7 +1132,10 @@ public final class ClipboardController {
                   to: pasteboard)
         else { return false }
         watcher.ignoreCurrentContents()
-        perform { try $0.touch(id: item.id, at: Date()) }
+        performOnClips {
+            try $0.touch(id: item.id, at: Date())
+            return [item.id]
+        }
         return true
     }
 
@@ -1237,24 +1267,32 @@ public final class ClipboardController {
     /// module does not need the text recognition framework itself.
     public var recognizeText: ((_ imageData: Data, _ completion: @escaping @MainActor (String) -> Void) -> Void)?
     private var isReadingImage = false
+    private var imagesToRead = ImageTextQueue()
 
     /// Reads the text of image clips that were not read yet, one at a time, newest first.
     private func readTextInImagesIfNeeded() {
-        guard settings.readsTextInImages, !isReadingImage, let recognizeText, let store,
-              let item = try? store.imagesAwaitingRecognition(limit: 1).first
-        else { return }
-        guard let data = store.imageData(for: item) else {
-            // A picture whose file is gone has no text to read; do not try it again.
-            perform { try $0.setRecognizedText(id: item.id, text: "") }
-            readTextInImagesIfNeeded()
+        guard settings.readsTextInImages, !isReadingImage, let recognizeText, let store else { return }
+        while let item = imagesToRead.next(unread: store.imagesAwaitingRecognition(limit:)) {
+            guard let data = store.imageData(for: item) else {
+                // A picture whose file is gone has no text to read; do not try it again.
+                setRecognizedText("", for: item)
+                continue
+            }
+            isReadingImage = true
+            recognizeText(data) { [weak self] text in
+                guard let self else { return }
+                self.isReadingImage = false
+                self.setRecognizedText(text, for: item)
+                self.readTextInImagesIfNeeded()
+            }
             return
         }
-        isReadingImage = true
-        recognizeText(data) { [weak self] text in
-            guard let self else { return }
-            self.isReadingImage = false
-            self.perform { try $0.setRecognizedText(id: item.id, text: text) }
-            self.readTextInImagesIfNeeded()
+    }
+
+    private func setRecognizedText(_ text: String, for item: ClipItem) {
+        performOnClips {
+            try $0.setRecognizedText(id: item.id, text: text)
+            return [item.id]
         }
     }
 
@@ -1466,7 +1504,7 @@ public final class ClipboardController {
             RunLoop.main.add(timer, forMode: .common)
             deletionTimer = timer
         }
-        reload()
+        reload(changed: [])
     }
 
     // MARK: - Quick Look
@@ -1497,19 +1535,15 @@ public final class ClipboardController {
         case .file:
             return item.filePaths.map { URL(fileURLWithPath: $0) }
         case .text, .link, .color:
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AraNotch-preview", isDirectory: true)
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let rich = store?.richData(for: item)
             // Named after the clip, since Quick Look shows the file's name as its title.
             let words = item.rowTitle.components(separatedBy: CharacterSet(charactersIn: "/:\\\n\r\t")).joined(separator: " ")
             let title = String(words.trimmingCharacters(in: .whitespaces).prefix(40))
             let name = title.isEmpty ? "clip-\(item.id)" : title
             if let rtf = rich?.rtf, !rtf.isEmpty {
-                let url = directory.appendingPathComponent(name + ".rtf")
-                return (try? rtf.write(to: url)) != nil ? [url] : []
+                return [AraQuickLook.temporaryFile(named: name + ".rtf", holding: rtf)].compactMap { $0 }
             }
-            let url = directory.appendingPathComponent(name + ".txt")
-            return (try? Data(item.text.utf8).write(to: url)) != nil ? [url] : []
+            return [AraQuickLook.temporaryFile(named: name + ".txt", holding: Data(item.text.utf8))].compactMap { $0 }
         }
     }
 
@@ -1546,6 +1580,19 @@ public final class ClipboardController {
         reload()
     }
 
+    /// Runs an operation that changes, adds or removes single clips, and reads only those again.
+    /// - Parameter operation: answers with the clips it changed; added and removed ones are noticed.
+    private func performOnClips(_ operation: (ClipboardStore) throws -> Set<Int64>) {
+        guard let store else { return }
+        do {
+            let changed = try operation(store)
+            reload(changed: changed)
+        } catch {
+            log.error("clipboard history error: \(String(describing: error), privacy: .public)")
+            reload()
+        }
+    }
+
     /// Locking a board, or taking its lock off, is all or nothing: when it fails the clips are as
     /// they were, and the user is told so rather than left to notice the lock did not change.
     private func announceVaultFailure(_ error: Error) {
@@ -1560,15 +1607,20 @@ public final class ClipboardController {
         return item
     }
 
-    private func reload() {
+    /// - Parameter changed: the clips changed since the last reading, when only single clips were;
+    ///   nil reads the whole history again.
+    private func reload(changed: Set<Int64>? = nil) {
         guard let store else { return }
         do {
             // Clips deleted a moment ago are left out while the deletion can still be undone.
             let hidden = pendingDeletions.hiddenIDs
-            viewModel.items = try store.items().filter { !hidden.contains($0.id) }
-            viewModel.boards = try store.boards()
-            viewModel.membership = try store.boardMembership()
-            viewModel.vaultState = store.vaultState
+            history = try changed.map { try store.items(reusing: history, changed: $0) } ?? store.items()
+            viewModel.items = hidden.isEmpty ? history : history.filter { !hidden.contains($0.id) }
+            // Set only when they differ: each of these redraws every view of the clipboard.
+            let boards = try store.boards(), membership = try store.boardMembership()
+            if boards != viewModel.boards { viewModel.boards = boards }
+            if membership != viewModel.membership { viewModel.membership = membership }
+            if store.vaultState != viewModel.vaultState { viewModel.vaultState = store.vaultState }
             // A board that no longer exists, or is locked again, falls back to the whole history.
             if let selected = viewModel.selectedBoardID {
                 let board = viewModel.boards.first { $0.id == selected }

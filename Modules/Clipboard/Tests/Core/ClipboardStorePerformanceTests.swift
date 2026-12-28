@@ -45,6 +45,21 @@ import Testing
         #expect(seconds < 0.3)
     }
 
+    @Test func aCopyReadsOnlyWhatChanged() throws {
+        let (store, directory) = try makeStore(clips: 1000, bytesEach: 2000)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let known = try store.items()
+        let source = ClipSource(bundleID: "com.apple.Notes", appName: "Notes")
+        let added = try #require(try store.add(.text("mới chép"), source: source, at: Date(timeIntervalSince1970: 5000)))
+        try store.touch(id: known[500].id, at: Date(timeIntervalSince1970: 6000))
+        var part: [ClipItem] = [], whole: [ClipItem] = []
+        let partly = try timed { part = try store.items(reusing: known, changed: [added.id, known[500].id]) }
+        let wholly = try timed { whole = try store.items() }
+        print("perf: after a copy, \(String(format: "%.1f", partly * 1000)) ms instead of \(String(format: "%.1f", wholly * 1000)) ms")
+        #expect(part == whole)
+        #expect(partly < wholly)
+    }
+
     @Test func searchingAThousandClipsIsQuick() throws {
         let (store, directory) = try makeStore(clips: 1000, bytesEach: 2000)
         defer { try? FileManager.default.removeItem(at: directory) }

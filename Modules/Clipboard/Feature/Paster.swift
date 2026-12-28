@@ -1,10 +1,12 @@
 import AppKit
 import ApplicationServices
+import NotchShell
 
 /// Sends ⌘V to the app the user is working in. macOS only allows this with Accessibility permission.
 @MainActor
 enum Paster {
-    private static let vKeyCode: CGKeyCode = 9
+    /// The V key of the keyboard layout in use.
+    static var vKeyCode: CGKeyCode { KeyboardLayout.keyCode(for: "v", else: 9) }
 
     static var isTrusted: Bool {
         AXIsProcessTrusted()
@@ -19,6 +21,7 @@ enum Paster {
     static func pasteIntoFrontmostApp() {
         guard isTrusted else { return }
         let source = CGEventSource(stateID: .combinedSessionState)
+        let vKeyCode = vKeyCode
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: isDown)
             event?.flags = .maskCommand

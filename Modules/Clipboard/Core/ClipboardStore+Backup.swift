@@ -55,6 +55,7 @@ extension ClipboardStore {
             summary.boardsAdded += 1
         }
 
+        var addedIDs: [Int64] = []
         // Oldest first, so clips with equal dates keep their order.
         for entry in backup.items.reversed() {
             guard let content = Self.content(of: entry),
@@ -67,7 +68,9 @@ extension ClipboardStore {
                 continue
             }
             if stored.isNew {
-                summary.itemsAdded += 1
+                addedIDs.append(stored.id)
+                try database.execute(
+                    "UPDATE items SET restored_at = ? WHERE id = ?", [.real(date.timeIntervalSince1970), .integer(stored.id)])
                 if let checkedAt = entry.linkCheckedAt {
                     try setLinkPreview(id: stored.id, title: entry.linkTitle, imageData: entry.linkImage, at: checkedAt)
                 }
@@ -88,6 +91,9 @@ extension ClipboardStore {
         }
         // Only now, with the pins in place, does the history limit apply.
         try prune()
+        // Counted now: what the limit took away again was not brought back.
+        summary.itemsAdded = try addedIDs.filter { try storedItem(id: $0) != nil }.count
+        summary.itemsOverLimit = addedIDs.count - summary.itemsAdded
         return summary
     }
 

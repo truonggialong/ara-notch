@@ -41,8 +41,11 @@ struct VaultKeychain {
         return String(data: data, encoding: .utf8)
     }
 
-    func delete() {
-        SecItemDelete(query as CFDictionary)
+    /// Returns false when a passcode is there and could not be taken out.
+    @discardableResult
+    func delete() -> Bool {
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
 
