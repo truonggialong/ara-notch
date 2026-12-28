@@ -66,8 +66,8 @@ Ghi màn hình (chụp); Trợ năng (chụp cuộn gửi lệnh cuộn).
 
 ## Lỗi và giới hạn đã biết
 
-- Chụp màn hình cần quyền Ghi màn hình mà chỉ người dùng cấp được trong Cài đặt hệ thống (chủ dự án đã cấp ngày 2026-10-12); chưa có quyền thì ảnh chỉ có hình nền và cửa sổ của chính AraNotch.
-- Vùng chụp được chọn bằng công cụ `screencapture` của macOS, không phải giao diện riêng của AraNotch: không có kính lúp hay kích thước tuỳ biến ngoài những gì công cụ đó có. Chưa có chụp cuộn, chưa chụp hẹn giờ, chưa che mờ vùng nhạy cảm.
+- Chụp màn hình cần quyền Ghi màn hình mà chỉ người dùng cấp được trong Cài đặt hệ thống (chủ dự án đã cấp ngày 2026-10-12); chưa có quyền thì app hỏi trước; chọn "Vẫn chụp" thì ảnh chỉ có hình nền và cửa sổ của chính AraNotch.
+- Vùng chụp được chọn bằng công cụ `screencapture` của macOS, không phải giao diện riêng của AraNotch: không có kính lúp hay kích thước tuỳ biến ngoài những gì công cụ đó có. Chưa chụp hẹn giờ; che mờ làm bằng tay trong cửa sổ chú thích, app không tự tìm vùng nhạy cảm.
 - Lần đọc chữ trong ảnh đầu tiên sau khi cài hoặc đổi bản app mất khoảng 30 giây vì macOS nạp mô hình nhận dạng; các lần sau khoảng 1 giây. Chữ ở hai cột cạnh nhau được ghép theo hàng ngang, nên thứ tự có thể không như mong muốn.
 - Hình đã vẽ không chọn lại, dời hay đổi màu được; chỉ hoàn tác. Công cụ chữ chỉ viết một dòng, cỡ chữ cố định.
 - Chụp cuộn tự gửi lệnh cuộn vào cửa sổ nằm dưới giữa vùng chọn, nên cần quyền Trợ năng và con trỏ chuột bị dời tới đó trong chốc lát ở mỗi bước. Trang được nhận ra bằng độ sáng từng dải của mỗi hàng điểm ảnh: trang gần như trống, video hay nội dung đang chuyển động có thể làm việc ghép dừng sớm. Phần đầu trang dính cố định trong vùng chọn sẽ làm ghép sai; nên chọn vùng nằm dưới phần đó. Ảnh dài nhất 30.000 điểm ảnh, tối đa 80 khung.

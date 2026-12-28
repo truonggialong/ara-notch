@@ -1,5 +1,6 @@
 import AgentFeature
 import AppKit
+import ClipboardFeature
 import NotchCore
 import NotchShell
 import ServiceManagement
@@ -11,6 +12,7 @@ import ServiceManagement
 @MainActor
 struct Uninstaller {
     let agents: AgentController
+    let clipboard: ClipboardController
     /// A folder standing in for the home folder, for trying this out; see `--uninstall-home`.
     let testHome: URL?
 
@@ -58,6 +60,10 @@ struct Uninstaller {
         }
         if plan.removesSettings, !isTrial {
             UserDefaults.standard.removePersistentDomain(forName: plan.bundleID)
+        }
+        // The passcode of the locked boards is in the keychain, not among the files.
+        if plan.removesData, !isTrial, !clipboard.forgetSavedPasscode() {
+            problems.append(L10n.string("uninstall.keychain"))
         }
 
         if !problems.isEmpty {

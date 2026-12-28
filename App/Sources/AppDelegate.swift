@@ -303,9 +303,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 content: AnyView(Group {
                     Section {
                         ShellAdvancedSettings(settings: shellSettings)
-                        UninstallSettings { [weak agents] in
-                            guard let agents else { return }
-                            Uninstaller(agents: agents, testHome: arguments.uninstallHome).confirmAndRun()
+                        UninstallSettings { [weak agents, weak clipboard] in
+                            guard let agents, let clipboard else { return }
+                            Uninstaller(agents: agents, clipboard: clipboard, testHome: arguments.uninstallHome).confirmAndRun()
                         }
                     }
                 })),

@@ -77,7 +77,7 @@ Hỏi và hiển thị trạng thái các quyền (Trợ năng, Lịch, Lời nh
 ## Lỗi và giới hạn đã biết
 
 - Mở khi đăng nhập đăng ký đúng bản app đang chạy; với bản dựng thử nằm trong thư mục dự án thì mục đăng nhập trỏ về đó. Nên bật sau khi app đã nằm ở /Applications.
-- Bản `.dmg` ký bằng chứng chỉ tự ký "AraNotch Dev", không phải Developer ID, và không được Apple notarize. Trên máy khác, macOS chặn lần mở đầu; người dùng phải vào Cài đặt hệ thống › Quyền riêng tư & Bảo mật và bấm "Vẫn mở". Bản dựng chỉ chạy trên máy Apple Silicon, macOS 15 trở lên. Không có tự cập nhật: bản mới phải tải và cài lại bằng tay.
+- Bản `.dmg` ký bằng chứng chỉ tự ký "AraNotch Dev", không phải Developer ID, và không được Apple notarize. Trên máy khác, macOS chặn lần mở đầu; người dùng phải vào Cài đặt hệ thống › Quyền riêng tư & Bảo mật và bấm "Vẫn mở". Bản dựng chỉ chạy trên máy Apple Silicon, macOS 15 trở lên. Bản mới tự cập nhật qua Sparkle (xem dòng "Tự cập nhật").
 - Cửa sổ Cài đặt vẫn dựng trên biểu mẫu chuẩn của macOS (có ô tìm và chú thích một dòng); cửa sổ sửa clip cũng vậy. Nền mờ theo ảnh bìa chỉ có khi app đang phát có gửi ảnh bìa.
 - Bản 0.2.0, những gì thấy ở OneNotch mà chưa làm: chọn vùng chia cửa sổ bằng cách kéo cửa sổ lên notch (AraNotch có kéo vào mép màn hình và phím tắt); quay màn hình và GIF; các công cụ chú thích thước đo, kính lúp, cắt ảnh; báo chế độ Tập trung, tắt tiếng micro, khoá màn hình; pin của AirPods; duyệt yêu cầu của agent ngay trên notch; chi phí và token của agent; gương (camera). Một số cần quyền mới hoặc giao diện hệ thống không công khai.
 - Nghiên cứu OneNotch: công cụ điều khiển máy không cấp quyền được cho OneNotch (app chạy nền, không hiện trong danh sách), nên chỉ xem được video giới thiệu và tên các tính năng, cài đặt trong gói app; chưa bấm thử trực tiếp cách nó phản hồi thao tác.
@@ -99,3 +99,5 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-28 — đổi ngôn ngữ là app tự mở lại ngay. Sửa: hỏi Mở lại ngay hay Để sau; hẹn giờ được giữ (Timer) — thử tay.
 - 2026-12-28 — chọn ở lại vì ghi chú chưa lưu khi app đang mở lại thì lần thoát sau app tự bật lên. Sửa: `AppRelauncher.cancel()` — không có test tự động.
 - 2026-12-28 — thoát app khi đang vẽ trên ảnh hay sửa clip thì hỏi trước.
+- 2026-12-28 — câu macOS hiện khi hỏi quyền chỉ có tiếng Anh. Thêm `InfoPlist.strings` cho vi và en; đổi câu trong `Info.plist` thì đổi cả hai tệp — `PermissionSentencesTests`.
+- 2026-12-28 — gỡ app kèm dữ liệu xoá luôn mã board khoá trong Chuỗi khoá.
