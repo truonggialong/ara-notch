@@ -99,3 +99,5 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — sắp họp và đếm ngược: lịch có đồng hồ, giờ họp, tên cuộc họp; đã xong lời nhắc: dấu xong và "Hoàn tác" ở notch đóng (`showNotice(closed:)`); lỗi lời nhắc dùng biểu tượng mới — thử tay với lịch giả lập.
 - 2026-12-27 — thêm sự kiện hay lời nhắc không lưu được thì chữ vừa gõ mất, chỉ có tiếng bíp. Sửa: hàng đang gõ chỉ đóng khi đã lưu, và trang nói lý do (`ReminderFailure`, thêm `noDefaultList`) — `AddingFailureTests` (bộ test mới `CalendarFeatureTests`).
 - 2026-12-28 — sự kiện không lưu được thì thông báo lại đề "Lời nhắc". Sửa: `failureMark(isEvent:)` — `theNoticeNamesWhatWasNotSaved`, thử tay.
+- 2026-12-28 — vạch giờ lệch vài điểm ở cỡ notch lớn hơn 100%. Sửa: nhân khoảng cách với cỡ notch — thử tay.
+- 2026-12-28 — lỗi khi sửa lời nhắc dùng mẫu báo lỗi chung; thiếu quyền có nút mở Cài đặt; lời của macOS chỉ vào nhật ký — `AddingFailureTests`.

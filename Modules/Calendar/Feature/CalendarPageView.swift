@@ -485,7 +485,7 @@ struct CalendarPageView: View {
                         Rectangle()
                             .fill(AraPalette.hairline.opacity(0.5))
                             .frame(width: 1 * ui, height: height)
-                            .offset(x: (Self.labelWidth * ui) + track * timeline.position(ofHour: Double(hour)), y: 14)
+                            .offset(x: (Self.labelWidth * ui) + track * timeline.position(ofHour: Double(hour)), y: 14 * ui)
                     }
                     if model.selectedDay == nil {
                         let now = timeline.hourOf(model.now)
@@ -493,7 +493,7 @@ struct CalendarPageView: View {
                             Rectangle()
                                 .fill(AraPalette.brand)
                                 .frame(width: 1.5 * ui, height: height + 2 * ui)
-                                .offset(x: (Self.labelWidth * ui) + track * timeline.position(ofHour: now), y: 12)
+                                .offset(x: (Self.labelWidth * ui) + track * timeline.position(ofHour: now), y: 12 * ui)
                         }
                     }
                 }
@@ -517,7 +517,7 @@ struct CalendarPageView: View {
                     .monospacedDigit()
                     .foregroundStyle(AraTheme.secondaryText)
                     .frame(width: 20 * ui)
-                    .offset(x: (Self.labelWidth * ui) + track * timeline.position(ofHour: Double(hour)) - 10)
+                    .offset(x: (Self.labelWidth * ui) + track * timeline.position(ofHour: Double(hour)) - 10 * ui)
             }
         }
         .frame(height: 14 * ui)
@@ -981,7 +981,7 @@ struct CalendarPageView: View {
     private func whenChip(_ text: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 3 * ui) {
-                AraIcon.calendar.image.font(.system(size: 8.5 * ui, weight: .bold))
+                AraIcon.calendar.image.font(.system(size: AraType.smallest * ui, weight: .bold))
                 Text(text)
                     .font(.system(size: 10 * ui, weight: .semibold))
                     .monospacedDigit()

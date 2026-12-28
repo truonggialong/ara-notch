@@ -1,7 +1,7 @@
 import CalendarCore
 import Foundation
 import NotchCore
-import NotchShell
+@testable import NotchShell
 import Testing
 @testable import CalendarFeature
 
@@ -23,7 +23,7 @@ import Testing
         controller.viewModel.eventDraft = draft
         controller.viewModel.onAddEvent?(draft)
         #expect(controller.viewModel.eventDraft == draft)
-        #expect(controller.viewModel.pageNotice != nil)
+        #expect(controller.notch.viewModel.problem != nil)
     }
 
     @Test func aReminderThatCannotBeSavedStaysInItsRow() {
@@ -35,7 +35,7 @@ import Testing
         controller.viewModel.onAddReminder?("Gọi cho Lan")
         #expect(controller.viewModel.reminderDraft == "Gọi cho Lan")
         #expect(controller.viewModel.reminderDue == due)
-        #expect(controller.viewModel.pageNotice != nil)
+        #expect(controller.notch.viewModel.problem != nil)
     }
 
     /// The notice of an event that was not saved said "Reminders".

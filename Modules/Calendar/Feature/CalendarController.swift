@@ -3,6 +3,7 @@ import CalendarCore
 import Combine
 import EventKit
 import NotchShell
+import os
 import SwiftUI
 
 /// State the calendar page renders from.
@@ -104,7 +105,7 @@ public final class CalendarController {
     private static let activityID = "calendar.meeting"
 
     private let settings: CalendarSettings
-    private let notch: NotchController
+    let notch: NotchController
     let viewModel = CalendarViewModel()
     /// Made on first use, so an app that never shows the calendar never touches the store.
     private lazy var source = AgendaSource()
@@ -709,7 +710,7 @@ public final class CalendarController {
                 priority: .none, listID: reminder.listName)
         } else {
             guard let detail = source.reminderDetail(id: reminder.id) else {
-                NSSound.beep()
+                announce(.gone, doing: .open)
                 reload()
                 return
             }
@@ -748,7 +749,7 @@ public final class CalendarController {
     /// Writes the changes to the reminder and closes its editor. A reminder with no name is not saved.
     private func saveEditing() {
         guard let detail = viewModel.editing?.normalized, detail.canSave else {
-            NSSound.beep()
+            reportFailure(.save, reason: L10n.string("calendar.failed.noName"), isEvent: false)
             return
         }
         endEditing()
@@ -885,12 +886,20 @@ public final class CalendarController {
     }
 
     private enum ReminderAction: String {
-        case save, delete, complete, reopen
+        case save, delete, complete, reopen, open
     }
 
     /// What the change was made to: the notice names Calendar for an event, Reminders for the rest.
     static func failureMark(isEvent: Bool) -> String {
         L10n.string(isEvent ? "page.calendar.title" : "calendar.done.mark")
+    }
+
+    private static let log = Logger(subsystem: "com.aranotch.app", category: "calendar")
+
+    /// The system's own words are in English and for programmers: they go to the log.
+    private func plainReason(for message: String) -> String {
+        Self.log.error("the system refused a change: \(message, privacy: .public)")
+        return L10n.string("calendar.failed.system")
     }
 
     /// Says why a change to a reminder, or adding one or an event, did not go through.
@@ -900,14 +909,27 @@ public final class CalendarController {
         case .gone: L10n.string("calendar.failed.gone")
         case .readOnly: L10n.string("calendar.failed.readOnly")
         case .noDefaultList: L10n.string(isEvent ? "calendar.failed.noCalendar" : "calendar.failed.noList")
-        case .system(let message): message
+        case .system(let message): plainReason(for: message)
         }
-        showNotice(
-            AraSign(
-                tone: .danger, icon: .pictogram(.crack, .warning), mark: Self.failureMark(isEvent: isEvent),
-                title: L10n.string("calendar.failed.\(action.rawValue)"),
-                rows: [AraSign.Row(reason)]),
-            id: "calendar.failed", for: 6)
+        reportFailure(action, reason: reason, isEvent: isEvent, step: failure == .noAccess ? Self.allow(isEvent: isEvent) : nil)
+    }
+
+    private func reportFailure(_ action: ReminderAction, reason: String, isEvent: Bool, step: NotchProblem.Step? = nil) {
+        // The offer to take a tick back stands where the problem will.
+        endPageNotice()
+        notch.report(NotchProblem(
+            id: "calendar.failed", mark: Self.failureMark(isEvent: isEvent),
+            title: L10n.string("calendar.failed.\(action.rawValue)"), reason: reason, step: step))
+    }
+
+    /// Opens the list of System Settings the missing permission is in.
+    private static func allow(isEvent: Bool) -> NotchProblem.Step {
+        .init(L10n.string("problem.step.settings")) {
+            let pane = isEvent ? "Privacy_Calendars" : "Privacy_Reminders"
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
+                NSWorkspace.shared.open(url)
+            }
+        }
     }
 
     /// Makes a finished reminder open again, as a click on its tick does in the reminders app.
