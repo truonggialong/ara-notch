@@ -64,6 +64,12 @@ public final class TimerSettings: ObservableObject {
         presets = store.presets
     }
 
+    /// The countdowns under way, kept from one launch to the next.
+    var board: TimerBoard {
+        get { store.board }
+        set { store.board = newValue }
+    }
+
     /// The label as the store keeps it: trimmed, and empty when there is none.
     public var trimmedLabel: String {
         store.label

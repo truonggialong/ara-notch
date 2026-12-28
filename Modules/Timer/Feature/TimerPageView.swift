@@ -149,23 +149,30 @@ struct TimerPageView: View {
 
     private var grid: some View {
         let columns = [GridItem(.flexible(), spacing: 8 * ui), GridItem(.flexible(), spacing: 8 * ui)]
-        return LazyVGrid(columns: columns, spacing: 8 * ui) {
-            ForEach(model.board.entries) { entry in
-                tile(entry)
-            }
-            if !model.board.isFull {
-                Button {
-                    model.isAdding = true
-                } label: {
-                    Label(L10n.string("timer.add"), systemImage: AraIcon.add.symbolName)
-                        .font(.system(size: 11 * ui, weight: .medium))
-                        .foregroundStyle(AraTheme.secondaryText)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Self.tileHeight * ui)
-                        .contentShape(Rectangle())
+        return VStack(spacing: 6 * ui) {
+            LazyVGrid(columns: columns, spacing: 8 * ui) {
+                ForEach(model.board.entries) { entry in
+                    tile(entry)
                 }
-                .buttonStyle(AraPressStyle())
-                .araSurface(RoundedRectangle(cornerRadius: AraTheme.rowRadius * ui, style: .continuous))
+                if !model.board.fillsPage {
+                    Button {
+                        model.isAdding = true
+                    } label: {
+                        Label(L10n.string("timer.add"), systemImage: AraIcon.add.symbolName)
+                            .font(.system(size: 11 * ui, weight: .medium))
+                            .foregroundStyle(AraTheme.secondaryText)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.tileHeight * ui)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(AraPressStyle())
+                    .araSurface(RoundedRectangle(cornerRadius: AraTheme.rowRadius * ui, style: .continuous))
+                }
+            }
+            if model.board.isFull {
+                Text(String(format: L10n.string("timer.full"), TimerBoard.capacity))
+                    .font(.system(size: 10 * ui))
+                    .foregroundStyle(AraTheme.secondaryText)
             }
         }
     }
@@ -196,6 +203,10 @@ struct TimerPageView: View {
                 AraProgressLine(fraction: entry.timer.progress(at: model.now))
             }
             if isFinished {
+                // With every place taken there is no tile to add from: one that ended gives up its own.
+                if model.board.fillsPage {
+                    AraIconButton(.add, size: .small, help: L10n.string("timer.add")) { model.isAdding = true }
+                }
                 AraIconButton(.reset, look: .accent, size: .small, help: L10n.string("timer.reset")) {
                     model.onCancel?(entry.id)
                 }

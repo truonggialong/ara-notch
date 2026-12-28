@@ -1,8 +1,8 @@
 import Foundation
 
 /// A single countdown. Pure: the caller supplies the current time and calls `tick` regularly.
-public struct CountdownTimer: Equatable, Sendable {
-    public enum Phase: Equatable, Sendable {
+public struct CountdownTimer: Equatable, Sendable, Codable {
+    public enum Phase: Equatable, Sendable, Codable {
         case idle
         case running(endsAt: Date)
         case paused(remaining: TimeInterval)

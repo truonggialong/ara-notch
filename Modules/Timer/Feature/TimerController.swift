@@ -37,7 +37,7 @@ public final class TimerController {
 
     private let settings: TimerSettings
     private let notch: NotchController
-    private let viewModel = TimerViewModel()
+    let viewModel = TimerViewModel()
     private var ticker: Timer?
 
     public init(settings: TimerSettings, notch: NotchController) {
@@ -49,6 +49,28 @@ public final class TimerController {
         viewModel.onCancel = { [weak self] id in self?.cancel(id) }
         viewModel.onExtend = { [weak self] id, seconds in self?.extend(id, by: TimeInterval(seconds)) }
     }
+
+    /// Takes up the countdowns that were under way when the app was last closed: to change the
+    /// language, to update, or by a crash. Called once, when the notch is on screen.
+    public func restoreCountdowns() {
+        let kept = settings.board
+        guard !kept.entries.isEmpty else { return }
+        viewModel.board = kept.resumed(at: Date())
+        if viewModel.board.hasRunning { startTicking() }
+        refresh()
+        keep()
+    }
+
+    /// Writes the countdowns down after each change, not every second: a running one is kept by
+    /// the time it ends.
+    private func keep() {
+        settings.board = viewModel.board
+        // A full page has a line under it that says so.
+        notch.setSheetHeight(viewModel.board.isFull ? Self.fullSheetHeight : nil, forPage: "timer")
+    }
+
+    private static let sheetHeight: CGFloat = 200
+    private static let fullSheetHeight: CGFloat = 218
 
     /// The countdown ending soonest, as a tile of the overview page.
     public func makeOverviewTile() -> AnyView {
@@ -99,7 +121,7 @@ public final class TimerController {
             return true
         }
         // The dial keeps the usual height; the row beside it needs less than the usual width.
-        page.sheetSize = CGSize(width: 480, height: 200)
+        page.sheetSize = CGSize(width: 480, height: Self.sheetHeight)
         return page
     }
 
@@ -107,10 +129,12 @@ public final class TimerController {
         AnyView(TimerSettingsSection(settings: settings))
     }
 
-    /// Starts one more countdown, for what the label field says. With no room left it only beeps.
+    /// Starts one more countdown, for what the label field says. With no room left it says how many fit.
     public func start(seconds: TimeInterval) {
         guard viewModel.board.add(duration: seconds, label: settings.trimmedLabel, at: Date()) != nil else {
-            NSSound.beep()
+            notch.report(NotchProblem(
+                id: "timer.full", mark: L10n.string("page.timer.title"), title: L10n.string("problem.timer.full.title"),
+                reason: String(format: L10n.string("problem.timer.full.reason"), TimerBoard.capacity)))
             return
         }
         // The next countdown is for something else.
@@ -118,27 +142,32 @@ public final class TimerController {
         viewModel.isAdding = false
         startTicking()
         refresh()
+        keep()
     }
 
     private func pause(_ id: Int) {
         viewModel.board.pause(id, at: Date())
         refresh()
+        keep()
     }
 
     private func resume(_ id: Int) {
         viewModel.board.resume(id, at: Date())
         startTicking()
         refresh()
+        keep()
     }
 
     private func cancel(_ id: Int) {
         viewModel.board.remove(id)
         refresh()
+        keep()
     }
 
     private func extend(_ id: Int, by seconds: TimeInterval) {
         viewModel.board.extend(id, by: seconds, at: Date())
         refresh()
+        keep()
     }
 
     // MARK: - Ticking
@@ -163,9 +192,9 @@ public final class TimerController {
         let now = Date()
         viewModel.now = now
 
-        for entry in viewModel.board.tick(at: now) {
-            finished(entry)
-        }
+        let ended = viewModel.board.tick(at: now)
+        if !ended.isEmpty { keep() }
+        ended.forEach(finished)
         guard let soonest = viewModel.board.soonest(at: now) else {
             stopTicking()
             notch.setRestingActivity(nil, id: Self.activityID)

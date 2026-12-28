@@ -1,8 +1,8 @@
 import Foundation
 
 /// The countdowns under way, each with what it is for. Pure, like the countdown itself.
-public struct TimerBoard: Equatable, Sendable {
-    public struct Entry: Equatable, Identifiable, Sendable {
+public struct TimerBoard: Equatable, Sendable, Codable {
+    public struct Entry: Equatable, Identifiable, Sendable, Codable {
         public let id: Int
         public var label: String
         public var timer: CountdownTimer
@@ -16,7 +16,13 @@ public struct TimerBoard: Equatable, Sendable {
 
     public init() {}
 
+    /// No room for another. One that has ended does not count: it makes way.
     public var isFull: Bool {
+        entries.filter { $0.timer.phase != .finished }.count >= Self.capacity
+    }
+
+    /// Every place on the page is taken, if only by countdowns that have ended.
+    public var fillsPage: Bool {
         entries.count >= Self.capacity
     }
 
@@ -27,10 +33,14 @@ public struct TimerBoard: Equatable, Sendable {
         }
     }
 
-    /// Starts a countdown and returns its number, or nil when there is no room.
+    /// Starts a countdown and returns its number, or nil when there is no room. When every place
+    /// is taken, the one that ended first makes way.
     @discardableResult
     public mutating func add(duration: TimeInterval, label: String, at now: Date) -> Int? {
         guard !isFull else { return nil }
+        if fillsPage, let ended = entries.firstIndex(where: { $0.timer.phase == .finished }) {
+            entries.remove(at: ended)
+        }
         var timer = CountdownTimer()
         timer.start(duration: duration, at: now)
         let id = nextID
@@ -72,6 +82,24 @@ public struct TimerBoard: Equatable, Sendable {
                 return false
             }
             .min { $0.timer.remaining(at: now) < $1.timer.remaining(at: now) }
+    }
+
+    /// How long after its end a countdown is still worth a word when the app comes back.
+    static let staleAfter: TimeInterval = 3_600
+
+    /// What is left of the board when the app is opened again: the countdowns under way go on by
+    /// the clock, those that ended meanwhile are told by the next `tick`, and those told already,
+    /// or over for more than an hour, are gone.
+    public func resumed(at now: Date) -> TimerBoard {
+        var board = self
+        board.entries = entries.filter { entry in
+            switch entry.timer.phase {
+            case .running(let endsAt): now.timeIntervalSince(endsAt) < Self.staleAfter
+            case .paused: true
+            case .idle, .finished: false
+            }
+        }
+        return board
     }
 
     private mutating func change(_ id: Int, _ body: (inout CountdownTimer) -> Void) {

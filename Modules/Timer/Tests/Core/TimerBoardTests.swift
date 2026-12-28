@@ -150,3 +150,72 @@ private func at(_ seconds: TimeInterval) -> Date { Date(timeIntervalSince1970: s
         #expect(store.seconds == 1)
     }
 }
+
+/// What becomes of the countdowns when they have ended, and when the app is opened again.
+@Suite struct TimerBoardLifeTests {
+    private func full(ended: Int) -> TimerBoard {
+        var board = TimerBoard()
+        for index in 0..<TimerBoard.capacity {
+            _ = board.add(duration: index < ended ? 10 : 600, label: "\(index)", at: at(0))
+        }
+        _ = board.tick(at: at(20))
+        return board
+    }
+
+    @Test func oneThatHasEndedMakesWayForANewOne() {
+        var board = full(ended: 2)
+        #expect(board.fillsPage && !board.isFull)
+        _ = board.add(duration: 60, label: "new", at: at(21))
+        // The one that ended first went; nothing under way did.
+        #expect(board.entries.map(\.label) == ["1", "2", "3", "new"])
+    }
+
+    @Test func oneThatHasEndedStaysWhileThereIsRoom() {
+        var board = TimerBoard()
+        _ = board.add(duration: 10, label: "tea", at: at(0))
+        _ = board.tick(at: at(20))
+        _ = board.add(duration: 60, label: "new", at: at(21))
+        #expect(board.entries.map(\.label) == ["tea", "new"])
+    }
+
+    @Test func fourUnderWayLeaveNoRoom() {
+        var board = full(ended: 0)
+        #expect(board.isFull)
+        let fifth = board.add(duration: 60, label: "", at: at(21))
+        #expect(fifth == nil)
+    }
+
+    @Test func countdownsGoOnByTheClockWhileTheAppIsClosed() {
+        let store = TimerSettingsStore(defaults: InMemoryDefaults())
+        var board = TimerBoard()
+        let running = board.add(duration: 600, label: "tea", at: at(0))!
+        let paused = board.add(duration: 600, label: "call", at: at(0))!
+        board.pause(paused, at: at(100))
+        store.board = board
+        let back = store.board.resumed(at: at(300))
+        #expect(back.entries.map(\.id) == [running, paused])
+        #expect(back.entries[0].timer.remaining(at: at(300)) == 300)
+        #expect(back.entries[1].timer.remaining(at: at(300)) == 500)
+        // Numbers go on from where they were, so no two countdowns ever share one.
+        var next = back
+        let new = next.add(duration: 5, label: "", at: at(300))!
+        #expect(new > paused)
+    }
+
+    @Test func oneThatEndedWhileTheAppWasClosedIsToldOnce() {
+        var board = TimerBoard()
+        _ = board.add(duration: 60, label: "tea", at: at(0))
+        var back = board.resumed(at: at(120))
+        let told = back.tick(at: at(120))
+        #expect(told.map(\.label) == ["tea"])
+        // Told already, it is not brought back again; nor is one long over.
+        #expect(back.resumed(at: at(130)).entries.isEmpty)
+        #expect(board.resumed(at: at(60 + 3_600)).entries.isEmpty)
+    }
+
+    @Test func aBoardThatCannotBeReadIsAnEmptyOne() {
+        let defaults = InMemoryDefaults()
+        defaults.set(Data("nonsense".utf8), forKey: TimerSettingsStore.Key.board)
+        #expect(TimerSettingsStore(defaults: defaults).board.entries.isEmpty)
+    }
+}

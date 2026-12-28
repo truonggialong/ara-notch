@@ -25,6 +25,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `TimerController.makePage() -> NotchPage`
 - `TimerController.makeSettingsSection() -> AnyView`
 - `TimerController.start(seconds: TimeInterval)`
+- `restoreCountdowns()`: lấy lại các bộ đếm của lần chạy trước; app gọi một lần khi notch đã hiện.
 
 ## Ghi chú cho người sửa
 
@@ -33,6 +34,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 ## Dữ liệu lưu
 
 - UserDefaults `timer.presets`, `timer.minutes`, `timer.seconds`, `timer.label`, `timer.sound` (`TimerSettingsStore`). Bộ đếm đang chạy chỉ nằm trong bộ nhớ.
+- UserDefaults `timer.board`: các bộ đếm đang chạy hay tạm dừng (JSON), ghi khi có thay đổi, bỏ khi không còn bộ nào.
 
 ## Quyền hệ thống
 
@@ -41,7 +43,7 @@ Không cần quyền.
 ## Test
 
 - Chạy: `Scripts/test-module.sh Timer`, rồi `Scripts/test.sh`.
-- Bộ test: `Modules/Timer/Tests/Core/`
+- Bộ test: `Modules/Timer/Tests/Core/`, `Modules/Timer/Tests/Feature/`
 
 ## Tệp
 
@@ -57,7 +59,7 @@ Không cần quyền.
 
 ## Lỗi và giới hạn đã biết
 
-- Hẹn giờ: tối đa bốn bộ đếm; các bộ đếm mất khi thoát app; phím tắt trên trang chỉ tác động bộ đầu tiên.
+- Hẹn giờ: tối đa bốn bộ đếm cùng lúc; khi app đang đóng thì hết giờ không có chuông, lần mở sau mới báo (quá một giờ thì thôi); phím tắt trên trang chỉ tác động bộ đầu tiên.
 
 ## Nhật ký sửa lỗi
 
@@ -68,3 +70,5 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — trang Hẹn giờ có cỡ riêng 480 × 200: hẹp hơn tờ thường, giữ chiều cao vì mặt đồng hồ được giữ (D5 không duyệt) — thử tay bằng ảnh chụp.
 - 2026-11-16 — giờ đếm ngược trên trang và cạnh notch lăn chữ số theo chiều đếm (D6) — thử tay bằng ảnh chụp.
 - 2026-11-16 — hết giờ: chuông cam lắc, kèm nhãn của bộ hẹn giờ nếu có, không thì vòng đầy — thử tay.
+- 2026-12-28 — bộ đếm mất khi app mở lại. Sửa: giữ trong `timer.board` — `TimerBoardLifeTests`, `TimerControllerTests`.
+- 2026-12-28 — bộ thứ năm chỉ kêu bíp, bộ đã xong vẫn chiếm chỗ. Sửa: bộ xong trước nhường chỗ, trang ghi rõ tối đa bốn — `TimerBoardLifeTests`, `TimerControllerTests`.

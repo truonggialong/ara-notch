@@ -8,6 +8,7 @@ public struct TimerSettingsStore {
         public static let presets = "timer.presets"
         public static let label = "timer.label"
         public static let seconds = "timer.seconds"
+        public static let board = "timer.board"
     }
 
     public static let minutesRange: ClosedRange<Int> = 1...180
@@ -39,6 +40,21 @@ public struct TimerSettingsStore {
             return TimerLength(seconds: value).total
         }
         nonmutating set { defaults.set(TimerLength(seconds: newValue).total, forKey: Key.seconds) }
+    }
+
+    /// The countdowns under way, so they outlive the app being opened again. Empty when there are
+    /// none, or when what was kept cannot be read.
+    public var board: TimerBoard {
+        get {
+            defaults.data(forKey: Key.board).flatMap { try? JSONDecoder().decode(TimerBoard.self, from: $0) } ?? TimerBoard()
+        }
+        nonmutating set {
+            guard !newValue.entries.isEmpty, let data = try? JSONEncoder().encode(newValue) else {
+                defaults.removeObject(forKey: Key.board)
+                return
+            }
+            defaults.set(data, forKey: Key.board)
+        }
     }
 
     public var soundEnabled: Bool {
