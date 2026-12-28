@@ -12,6 +12,8 @@ final class TimerViewModel: ObservableObject {
     @Published var isAdding = false
     /// Refreshed every second while a countdown runs, so views redraw.
     @Published var now = Date()
+    /// The countdown shown beside the closed notch: the one that ends soonest.
+    @Published var resting: TimerBoard.Entry?
 
     /// What earlier countdowns were for.
 
@@ -32,7 +34,7 @@ final class TimerViewModel: ObservableObject {
 public final class TimerController {
     private static let activityID = "timer"
     /// The alert at zero has a place of its own: the time of the countdowns still running is
-    /// re-presented every second and would otherwise take its place at once.
+    /// at rest there and would otherwise take its place.
     private static let finishedActivityID = "timer.finished"
 
     private let settings: TimerSettings
@@ -192,29 +194,33 @@ public final class TimerController {
         let now = Date()
         viewModel.now = now
 
-        let ended = viewModel.board.tick(at: now)
+        var board = viewModel.board
+        let ended = board.tick(at: now)
+        if board != viewModel.board { viewModel.board = board }
         if !ended.isEmpty { keep() }
         ended.forEach(finished)
         guard let soonest = viewModel.board.soonest(at: now) else {
             stopTicking()
+            isResting = false
             notch.setRestingActivity(nil, id: Self.activityID)
             return
         }
+        if viewModel.resting != soonest { viewModel.resting = soonest }
 
-        // Rests beside the notch while a countdown runs, set again every second with the new
-        // time. Resting, it can be chosen over the music, or shown with it, one on each side.
-        let text = TimerFormat.clock(soonest.timer.remaining(at: now))
-        let progress = soonest.timer.progress(at: now)
-        notch.setRestingActivity(NotchLiveActivity(id: Self.activityID, priority: 1, duration: 0, pageID: "timer") {
-            // A ring that fills as the time runs out.
-            AraProgressRing(fraction: progress)
-                .frame(width: 15, height: 15)
-        } trailing: {
-            Text(text)
-                .font(.system(size: 12, weight: .semibold))
-                .araRollingDigits(text)
+        // Rests beside the notch while a countdown runs. It is handed over once: its two sides
+        // follow the page's own state every second, without the whole notch being set again.
+        // Resting, it can be chosen over the music, or shown with it, one on each side.
+        guard !isResting else { return }
+        isResting = true
+        notch.setRestingActivity(NotchLiveActivity(id: Self.activityID, priority: 1, duration: 0, pageID: "timer") { [viewModel] in
+            RestingCountdownRing(model: viewModel)
+        } trailing: { [viewModel] in
+            RestingCountdownTime(model: viewModel)
         }, id: Self.activityID)
     }
+
+    /// Whether the countdown is beside the notch now.
+    private var isResting = false
 
     private func finished(_ entry: TimerBoard.Entry) {
         let label = entry.label

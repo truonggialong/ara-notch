@@ -44,4 +44,19 @@ import TimerCore
         #expect(notch.viewModel.problem != nil)
         #expect(controller.viewModel.board.entries.count == TimerBoard.capacity)
     }
+
+    /// The countdown beside the notch was set again every second, and all of the notch with it.
+    @Test func theCountdownBesideTheNotchIsHandedOverOnce() async throws {
+        let (controller, notch) = makeController(InMemoryDefaults())
+        controller.start(seconds: 600)
+        var changes = 0
+        let watch = notch.viewModel.$activity.dropFirst().sink { _ in changes += 1 }
+        defer { watch.cancel() }
+        let before = controller.viewModel.now
+        try await Task.sleep(for: .milliseconds(1_300))
+        #expect(controller.viewModel.now > before)
+        #expect(controller.viewModel.resting != nil)
+        #expect(changes == 0)
+        #expect(notch.viewModel.activity?.request.id == "timer")
+    }
 }

@@ -52,6 +52,7 @@ Không cần quyền.
 - `Modules/Timer/Core/TimerFormat.swift`
 - `Modules/Timer/Core/TimerSettingsStore.swift` — Reads and writes the timer settings.
 - `Modules/Timer/Feature/TimerController.swift` — State the timer page renders from.
+- `Modules/Timer/Feature/RestingCountdownViews.swift` — Vòng và giờ còn lại cạnh notch đóng; tự cập nhật theo `TimerViewModel`.
 - `Modules/Timer/Feature/TimerPageView.swift` — The timer page of the notch: the choice of a length, one countdown writ large, or several side by side.
 - `Modules/Timer/Feature/TimerSettings.swift` — Observable timer settings; every change is written through to the store.
 - `Modules/Timer/Feature/TimerSettingsSection.swift` — The timer's line in Settings › Notices.
@@ -60,6 +61,7 @@ Không cần quyền.
 ## Lỗi và giới hạn đã biết
 
 - Hẹn giờ: tối đa bốn bộ đếm cùng lúc; khi app đang đóng thì hết giờ không có chuông, lần mở sau mới báo (quá một giờ thì thôi); phím tắt trên trang chỉ tác động bộ đầu tiên.
+- Chữ số lăn cạnh notch đóng (D6) tốn khoảng 20–30% CPU ở bản debug suốt lúc đếm; bỏ hiệu ứng lăn ở chỗ đó thì còn 1–2%. Giữ nguyên vì là thiết kế chủ dự án đã duyệt.
 
 ## Nhật ký sửa lỗi
 
@@ -72,3 +74,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — hết giờ: chuông cam lắc, kèm nhãn của bộ hẹn giờ nếu có, không thì vòng đầy — thử tay.
 - 2026-12-28 — bộ đếm mất khi app mở lại. Sửa: giữ trong `timer.board` — `TimerBoardLifeTests`, `TimerControllerTests`.
 - 2026-12-28 — bộ thứ năm chỉ kêu bíp, bộ đã xong vẫn chiếm chỗ. Sửa: bộ xong trước nhường chỗ, trang ghi rõ tối đa bốn — `TimerBoardLifeTests`, `TimerControllerTests`.
+- 2026-12-28 — hoạt động cạnh notch được giao lại mỗi giây khi hẹn giờ chạy. Sửa: giao một lần, hai bên tự cập nhật (CPU không đổi đáng kể, xem mục giới hạn) — `TimerControllerTests`.
