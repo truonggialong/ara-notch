@@ -10,12 +10,6 @@ enum Paster {
         AXIsProcessTrusted()
     }
 
-    /// Shows the system prompt that offers to open the Accessibility settings.
-    static func requestTrust() {
-        let promptKey = "AXTrustedCheckOptionPrompt"
-        _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
-    }
-
     static func openAccessibilitySettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         else { return }

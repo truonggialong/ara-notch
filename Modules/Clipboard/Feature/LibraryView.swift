@@ -20,6 +20,20 @@ final class LibraryModel: ObservableObject {
     @Published var selection = ClipMultiSelection()
     /// Each click adds a clip to the selection or takes it out, with no key held.
     @Published var isSelectingSeveral = false
+    /// How many cards stand in a row now; read by the arrow keys, drawn by nothing.
+    var gridColumns = 1
+    /// The clip the arrow keys last moved to, for the list to bring into view.
+    @Published private(set) var movedTo: Int64?
+
+    /// Moves the selection as an arrow key asks.
+    func move(by step: Int, in items: [ClipItem], extending: Bool) {
+        let order = items.map(\.id)
+        var selection = selection
+        selection.sync(with: order)
+        selection.move(by: step, in: order, extending: extending)
+        self.selection = selection
+        movedTo = selection.primary
+    }
 
     /// The clips the window lists now, top to bottom: the filter and the search applied.
     func visibleItems(of model: ClipboardViewModel) -> [ClipItem] {
@@ -60,6 +74,7 @@ struct LibraryView: View {
     static let minimumSize = CGSize(width: 760, height: 420)
     /// Three cards a row at the window's usual width.
     static let gridCardMinimumWidth: CGFloat = 128
+    static let gridSpacing: CGFloat = 10
 
     @ObservedObject var model: ClipboardViewModel
     @ObservedObject var library: LibraryModel
@@ -244,33 +259,42 @@ struct LibraryView: View {
             AraEmptyState(
                 icon: empty.icon, title: L10n.string(empty.titleKey), detail: empty.detailKey.map { L10n.string($0) })
         } else {
-            ScrollView {
-                switch library.layout {
-                case .grid:
-                    LazyVGrid(
-                        // Cards take the width of their column, so the columns fill the window
-                        // whatever its width, with no gap between them.
-                        columns: [GridItem(.adaptive(minimum: Self.gridCardMinimumWidth), spacing: 10)], spacing: 10
-                    ) {
-                        ForEach(items) { item in
-                            clip(item, in: items) {
-                                ClipCardView(
-                                    item: item, thumbnail: model.thumbnail?(item), linkImage: model.linkImage?(item),
-                                    isSelected: selectedIDs.contains(item.id), isPinned: model.isPinned(item),
-                                    fillsWidth: true)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    switch library.layout {
+                    case .grid:
+                        LazyVGrid(
+                            // Cards take the width of their column, so the columns fill the window
+                            // whatever its width, with no gap between them.
+                            columns: [GridItem(.adaptive(minimum: Self.gridCardMinimumWidth), spacing: Self.gridSpacing)], spacing: Self.gridSpacing
+                        ) {
+                            ForEach(items) { item in
+                                clip(item, in: items) {
+                                    ClipCardView(
+                                        item: item, thumbnail: model.thumbnail?(item), linkImage: model.linkImage?(item),
+                                        isSelected: selectedIDs.contains(item.id), isPinned: model.isPinned(item),
+                                        fillsWidth: true)
+                                }
                             }
                         }
-                    }
-                    .padding(3)
-                case .list:
-                    LazyVStack(spacing: 2) {
-                        ForEach(items) { item in
-                            clip(item, in: items) { listRow(item, isSelected: selectedIDs.contains(item.id)) }
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
+                            library.gridColumns = LibraryKeys.columns(
+                                width: width, cardWidth: Self.gridCardMinimumWidth, spacing: Self.gridSpacing)
                         }
+                        .padding(3)
+                    case .list:
+                        LazyVStack(spacing: 2) {
+                            ForEach(items) { item in
+                                clip(item, in: items) { listRow(item, isSelected: selectedIDs.contains(item.id)) }
+                            }
+                        }
+                        .padding(6)
+                        .araCard()
+                        .padding(3)
                     }
-                    .padding(6)
-                    .araCard()
-                    .padding(3)
+                }
+                .onChange(of: library.movedTo) { _, id in
+                    if let id { proxy.scrollTo(id) }
                 }
             }
         }
@@ -312,6 +336,11 @@ struct LibraryView: View {
                     toggling: modifiers.contains(.command) || library.isSelectingSeveral)
                 library.selection = selection
             }
+            .clipAccessibility(item, model: model, isSelected: library.selection.ids.contains(item.id)) {
+                var selection = library.selection
+                selection.click(item.id, in: items.map(\.id), toggling: library.isSelectingSeveral)
+                library.selection = selection
+            }
             .onDrag {
                 let ids = library.selection.dragged(from: item.id, in: items.map(\.id))
                 return ClipDrag.provider(for: items.filter { ids.contains($0.id) }, model: model)
@@ -330,7 +359,7 @@ struct LibraryView: View {
                 .lineLimit(1)
             if model.isPinned(item) {
                 Image(systemName: "pin.fill")
-                    .font(.system(size: 8))
+                    .font(.system(size: AraType.smallest))
                     .foregroundStyle(AraPalette.label)
             }
             Spacer(minLength: 8)
@@ -484,8 +513,12 @@ final class LibraryWindowController {
     /// ⌫ deletes the selected clips and ⌘A selects all that are listed. The search field keeps
     /// the keyboard in this window, so the keys go to the list while the field is empty and to
     /// the field once something is typed in it.
+    ///
+    /// The arrows move along the clips and Return copies the chosen one; those that
+    /// a one-line field has no use for do so while something is being searched for too.
     private func handleKey(_ event: NSEvent) -> Bool {
         guard event.window === window, !event.isForInputMethod else { return false }
+        if handleMove(event) { return true }
         if window.firstResponder is NSText, !library.searchText.isEmpty { return false }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let items = library.visibleItems(of: model)
@@ -511,6 +544,28 @@ final class LibraryWindowController {
         default:
             return false
         }
+    }
+
+    private func handleMove(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let items = library.visibleItems(of: model)
+        // The passcode has the keys while a locked board waits for it.
+        guard !items.isEmpty, model.passcodePrompt == nil else { return false }
+        let isSearching = window.firstResponder is NSText && !library.searchText.isEmpty
+        let columns = library.layout == .grid ? library.gridColumns : 1
+        if flags.isSubset(of: .shift), let step = LibraryKeys.step(keyCode: event.keyCode, columns: columns) {
+            // Left and right move the caret in what is being searched for.
+            if isSearching, event.keyCode == 123 || event.keyCode == 124 { return false }
+            library.move(by: step, in: items, extending: flags == .shift)
+            return true
+        }
+        guard event.keyCode == 36 || event.keyCode == 76 else { return false }
+        // This window is the one in front, so a paste would land in its own search field.
+        guard flags.isSubset(of: .command),
+              let chosen = items.first(where: { $0.id == library.selection.primary }) ?? items.first
+        else { return false }
+        model.onCopy?(chosen)
+        return true
     }
 
     /// Keeps the window out of screenshots and recordings, or lets it be captured again.

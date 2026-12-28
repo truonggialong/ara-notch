@@ -557,7 +557,8 @@ public final class ClipboardController {
         // The system's own dialog draws the pointer away from the notch, which would close
         // and forget what the passcode was asked for: the notch is held open, and the
         // question is put back if it went all the same.
-        notch.open()
+        // One the user has put away stays away: the passcode was asked for in the Library.
+        if !notch.isHiddenByUser { notch.open() }
         VaultFingerprint.ask(reason: L10n.string("clipboard.vault.touchID.reason")) { [weak self] isOwner in
             guard let self, isOwner, let passcode = self.vaultKeychain.read() else { return }
             var prompt = self.viewModel.passcodePrompt ?? asked
@@ -875,7 +876,7 @@ public final class ClipboardController {
     }
 
     /// Starts or stops the copy stack. Starting needs Accessibility permission, because the
-    /// app has to notice each ⌘V; returns false, with a beep, when it is missing.
+    /// app has to notice each ⌘V; returns false, and says so, when it is missing.
     @discardableResult
     public func toggleCopyStack() -> Bool {
         if viewModel.copyStack.isActive {
@@ -883,8 +884,7 @@ public final class ClipboardController {
             return true
         }
         guard pasteTap.start() else {
-            NSSound.beep()
-            Paster.requestTrust()
+            report("copyStack", reason: "problem.reason.accessibility", step: .allowAccessibility)
             return false
         }
         viewModel.copyStack.order = settings.copyStackOrder
@@ -1018,7 +1018,7 @@ public final class ClipboardController {
     private func pasteRecent(number: Int) {
         let items = viewModel.items
         guard items.indices.contains(number - 1), copy(items[number - 1]) else {
-            NSSound.beep()
+            reportNoClip(number: number, count: items.count)
             return
         }
         playFeedbackSound()
@@ -1135,10 +1135,10 @@ public final class ClipboardController {
     }
 
     /// Stores text made from a clip as the newest clip and puts it on the pasteboard; the
-    /// original clip stays. Beeps and returns false when there is no text.
+    /// original clip stays. Says so and returns false when there is no text.
     private func derive(_ text: String?, from item: ClipItem) -> Bool {
         guard let text, let added = add(.text(text), rich: nil, source: item.source), copy(added) else {
-            NSSound.beep()
+            report("noText")
             return false
         }
         confirmCopy()
@@ -1158,10 +1158,16 @@ public final class ClipboardController {
 
     private let editors = ClipEditorWindows()
 
+    /// Before the app quits: asks about each clip changed and not saved. False when quitting is to
+    /// wait.
+    public func confirmsClosingEditors() -> Bool {
+        editors.confirmsClosing()
+    }
+
     /// Opens the window where the clip's title, and for text its content, can be changed.
     private func edit(_ item: ClipItem) {
         guard !item.isEncrypted else {
-            NSSound.beep()
+            report("editLocked")
             return
         }
         hidePanel()
@@ -1207,7 +1213,7 @@ public final class ClipboardController {
             target = fileURL(of: item)
         }
         guard let target, target.isFileURL || ["http", "https"].contains(target.scheme?.lowercased() ?? "") else {
-            NSSound.beep()
+            report(item.kind == .link ? "openLink" : "openFile")
             return
         }
         dismiss()
@@ -1282,8 +1288,7 @@ public final class ClipboardController {
         let title = ClipReminderText.title(for: item, fallback: item.rowTitle)
         createReminder(title, ClipReminderText.notes(for: item), due) { [weak self] made in
             guard made else {
-                NSSound.beep()
-                self?.announce(symbol: "bell.slash", L10n.string("clipboard.remind.failed"))
+                self?.report("remind", step: .retry { [weak self] in self?.remind(item, due: due) })
                 return
             }
             let formatter = DateFormatter()
@@ -1301,15 +1306,14 @@ public final class ClipboardController {
 
     private func removeBackground(of item: ClipItem) {
         guard let cutOutSubject, let data = store?.imageData(for: item) else {
-            NSSound.beep()
+            report("noPicture")
             return
         }
         announce(symbol: "person.and.background.dotted", L10n.string("clipboard.image.working"))
         cutOutSubject(data) { [weak self] result in
             guard let self else { return }
             guard let result, let added = self.add(.image(result), rich: nil, source: item.source), self.copy(added) else {
-                NSSound.beep()
-                self.announce(symbol: "person.and.background.dotted", L10n.string("clipboard.image.noSubject"))
+                self.report("noSubject")
                 return
             }
             self.confirmCopy()
@@ -1319,7 +1323,7 @@ public final class ClipboardController {
     /// Saves a picture clip to a file of the user's choosing, in the given format.
     private func saveImage(_ item: ClipItem, format: String) {
         guard let data = store?.imageData(for: item), let converted = ClipImageExport.data(from: data, format: format) else {
-            NSSound.beep()
+            report("noPicture")
             return
         }
         hidePanel()
@@ -1333,7 +1337,10 @@ public final class ClipboardController {
         do {
             try converted.write(to: url)
         } catch {
-            NSSound.beep()
+            log.error("cannot save a picture: \(String(describing: error), privacy: .public)")
+            report("saveImage", step: .init(L10n.string("problem.step.otherPlace")) { [weak self] in
+                self?.saveImage(item, format: format)
+            })
         }
     }
 
@@ -1350,13 +1357,29 @@ public final class ClipboardController {
         assistant(action, item.text) { [weak self] result in
             guard let self else { return }
             guard let result, !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                NSSound.beep()
-                self.announce(symbol: "sparkles", L10n.string("clipboard.assist.failed"))
+                self.report("assist", step: .retry { [weak self] in self?.assist(item, action: action) })
                 return
             }
             // The answer becomes the newest clip and is on the pasteboard; the original stays.
             _ = self.derive(result, from: item)
         }
+    }
+
+    /// Something asked of the clipboard could not be done: what, why, and what to do about it.
+    private func report(_ what: String, reason: String? = nil, step: NotchProblem.Step? = nil) {
+        notch.report(NotchProblem(
+            id: "clipboard.notice", mark: L10n.string("page.clipboard.title"),
+            title: L10n.string("problem.clipboard.\(what).title"),
+            reason: L10n.string(reason ?? "problem.clipboard.\(what).reason"), step: step))
+    }
+
+    /// A number was pressed that no clip has.
+    private func reportNoClip(number: Int, count: Int) {
+        notch.report(NotchProblem(
+            id: "clipboard.notice", mark: L10n.string("page.clipboard.title"),
+            title: String(format: L10n.string("problem.clipboard.noClip.title"), number),
+            reason: count == 0 ? L10n.string("problem.clipboard.empty.reason")
+                : String(format: L10n.string("problem.clipboard.noClip.reason"), count)))
     }
 
     /// A short notice beside the notch: the clipboard's picture and a few words.
@@ -1372,12 +1395,17 @@ public final class ClipboardController {
     private func quickPaste(number: Int) {
         let boards = viewModel.boards
         let board = boards.first { $0.name == settings.quickPasteBoardName } ?? boards.first
-        guard let board, let store,
-              !(board.isLocked && viewModel.vaultState != .unlocked),
-              let items = try? store.items(inBoard: board.id), items.indices.contains(number - 1),
-              copy(items[number - 1])
-        else {
-            NSSound.beep()
+        guard let board, let store else {
+            report("noBoard")
+            return
+        }
+        guard !(board.isLocked && viewModel.vaultState != .unlocked) else {
+            report("boardLocked")
+            return
+        }
+        let items = (try? store.items(inBoard: board.id)) ?? []
+        guard items.indices.contains(number - 1), copy(items[number - 1]) else {
+            reportNoClip(number: number, count: items.count)
             return
         }
         playFeedbackSound()
@@ -1451,8 +1479,9 @@ public final class ClipboardController {
             return
         }
         let urls = previewURLs(for: item)
-        guard !urls.isEmpty else {
-            NSSound.beep()
+        // A file clip whose file has gone has nothing to show either.
+        guard urls.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+            report(item.kind == .file ? "openFile" : "preview")
             return
         }
         isOpeningPreview = true
@@ -1520,9 +1549,7 @@ public final class ClipboardController {
     /// Locking a board, or taking its lock off, is all or nothing: when it fails the clips are as
     /// they were, and the user is told so rather than left to notice the lock did not change.
     private func announceVaultFailure(_ error: Error) {
-        let key = error as? ClipboardStoreError == .unreadableClip
-            ? "clipboard.vault.error.unreadable" : "clipboard.vault.error.failed"
-        announce(symbol: "exclamationmark.triangle.fill", L10n.string(key), duration: 5)
+        report(error as? ClipboardStoreError == .unreadableClip ? "vaultUnreadable" : "vault")
     }
 
     /// A clip that cannot be decrypted says so where its name would be.

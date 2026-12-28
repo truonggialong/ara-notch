@@ -40,7 +40,19 @@ public struct ClipMultiSelection: Equatable, Sendable {
         }
     }
 
-    /// Forgets clips that are no longer listed.
+    /// Moves along the list by some clips, as the arrow keys do. With nothing selected it starts
+    /// from the first clip, which is the one shown. A step past either end goes nowhere, so a
+    /// step of a row from the last row of cards stays where it is.
+    /// - Parameter extending: Shift is held: the range grows from where it began.
+    public mutating func move(by step: Int, in order: [Int64], extending: Bool = false) {
+        guard let first = order.first else { return }
+        let current = primary.flatMap(order.firstIndex(of:)) ?? 0
+        if ids.isEmpty { click(first, in: order) }
+        let target = current + step
+        guard order.indices.contains(target) else { return }
+        click(order[target], in: order, extending: extending)
+    }
+
     /// Selects every clip in the list; the first becomes the one shown in detail.
     public mutating func selectAll(in order: [Int64]) {
         ids = Set(order)
@@ -48,6 +60,7 @@ public struct ClipMultiSelection: Equatable, Sendable {
         anchor = order.first
     }
 
+    /// Forgets clips that are no longer listed.
     public mutating func sync(with order: [Int64]) {
         ids.formIntersection(order)
         if let current = primary, !ids.contains(current) {

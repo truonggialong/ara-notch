@@ -179,7 +179,7 @@ struct ClipCardView: View {
         HStack(spacing: 4 * ui) {
             if isPinned {
                 Image(systemName: "pin.fill")
-                    .font(.system(size: 7.5 * ui))
+                    .font(.system(size: AraType.smallest * ui))
                     .foregroundStyle(AraPalette.label)
             }
             // The app's own icon says where the clip came from; its name is the tooltip.

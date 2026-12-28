@@ -55,13 +55,13 @@ struct ClipboardPageView: View {
         .overlay(alignment: .topTrailing) {
             if stack.isActive {
                 Text(stack.count.formatted())
-                    .font(.system(size: 8.5 * ui, weight: .bold))
+                    .font(.system(size: AraType.smallest * ui, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(AraPalette.ground)
                     .padding(.horizontal, 3.5 * ui)
                     .frame(minWidth: 13 * ui, minHeight: 13 * ui)
                     .background(AraPalette.value, in: Capsule())
-                    .offset(x: 5 * ui, y: -4)
+                    .offset(x: 5 * ui, y: -4 * ui)
                     .allowsHitTesting(false)
             }
         }
@@ -152,6 +152,12 @@ struct ClipboardPageView: View {
                 actions: item.isEncrypted ? nil : model)
         }
             .onTapGesture {
+                model.flash(item)
+                model.onPaste?(item)
+            }
+            .clipAccessibility(
+                item, model: model, isSelected: model.showsSelectionInNotch && item.id == model.selection.selectedID
+            ) {
                 model.flash(item)
                 model.onPaste?(item)
             }

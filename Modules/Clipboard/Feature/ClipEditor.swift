@@ -22,6 +22,11 @@ final class ClipEditorModel: ObservableObject {
         text = item?.text ?? ""
     }
 
+    /// The title or the text is not what the clip has.
+    var hasChanges: Bool {
+        title != (item?.title ?? "") || (showsText && text != (item?.text ?? ""))
+    }
+
     /// A new note always has text to write; an existing clip only when it is a text clip.
     var showsText: Bool { item?.isTextEditable ?? true }
 }
@@ -77,6 +82,18 @@ struct ClipEditorView: View {
 final class ClipEditorWindows {
     private var windows: [Int64: NSWindow] = [:]
     private var observers: [Int64: NSObjectProtocol] = [:]
+    /// Windows hold their delegates weakly.
+    private var guardians: [Int64: UnsavedChangesGuard] = [:]
+
+    /// Before the app quits: asks about each clip changed and not saved. False when quitting is to
+    /// wait.
+    func confirmsClosing() -> Bool {
+        UnsavedChangesGuard.closeAll(Array(windows.values))
+    }
+
+    static func guardian(of model: ClipEditorModel) -> UnsavedChangesGuard {
+        UnsavedChangesGuard(hasChanges: { model.hasChanges }, save: { model.onSave?() })
+    }
 
     /// - Parameter save: given the edited title and text; returns nil when saved, or the
     ///   message to show when not.
@@ -95,7 +112,11 @@ final class ClipEditorWindows {
         }
         let model = ClipEditorModel(item: item)
         let window = Self.makeWindow(model: model, title: L10n.string(windowTitleKey))
-        model.onCancel = { [weak window] in window?.close() }
+        // Esc and Cancel ask as the close button does, when there is something to lose.
+        model.onCancel = { [weak window] in window?.performClose(nil) }
+        let guardian = Self.guardian(of: model)
+        window.delegate = guardian
+        guardians[id] = guardian
         model.onSave = { [weak window, weak model] in
             guard let model else { return }
             if let message = save(model.title, model.text) {
@@ -110,6 +131,7 @@ final class ClipEditorWindows {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.windows[id] = nil
+                self.guardians[id] = nil
                 if let observer = self.observers.removeValue(forKey: id) {
                     NotificationCenter.default.removeObserver(observer)
                 }

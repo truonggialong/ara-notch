@@ -105,6 +105,7 @@ struct ClipboardPanelView: View {
         return PanelRow(isSelected: isSelected) { rowContent(item, index: index, isSelected: isSelected) }
             .onTapGesture(count: 2) { model.onPaste?(item) }
             .onTapGesture { model.select(item) }
+            .clipAccessibility(item, model: model, isSelected: isSelected) { model.select(item) }
             .draggable(as: item, model: model)
             .onClipDrop { itemID in model.onReorder?(itemID, item) }
             .contextMenu {
@@ -124,7 +125,7 @@ struct ClipboardPanelView: View {
                 HStack(spacing: 4) {
                     if model.isPinned(item) {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 7.5))
+                            .font(.system(size: AraType.smallest))
                             .foregroundStyle(AraPalette.label)
                     }
                     if let app = item.source.appName, !app.isEmpty {

@@ -34,6 +34,24 @@ import Testing
         #expect(scroll.autohidesScrollers)
     }
 
+    @Test func aClipIsChangedOnceItsTitleOrTextIs() {
+        let model = ClipEditorModel(item: nil)
+        #expect(!model.hasChanges)
+        model.text = "xin chào"
+        #expect(model.hasChanges)
+        model.text = ""
+        #expect(!model.hasChanges)
+        let picture = ClipEditorModel(item: imageClip())
+        picture.title = "Ảnh bìa"
+        #expect(picture.hasChanges)
+    }
+
+    /// Closing the window took the changes with it without a word.
+    @Test func theWindowIsAskedAboutThroughTheModel() {
+        let model = ClipEditorModel(item: nil)
+        #expect(ClipEditorWindows.guardian(of: model).windowShouldClose(NSWindow()))
+    }
+
     private static func scrollView(in view: NSView) -> NSScrollView? {
         if let scroll = view as? NSScrollView { return scroll }
         for subview in view.subviews {

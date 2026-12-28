@@ -67,6 +67,7 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `ClipboardController.var assistant: ((_ action: String, _ text: String, _ completion: @escaping @MainActor (String?) -> Void) -> Void)?`
 - `ClipboardController.var assistantActions: [String] = []`
 - `ClipboardController.flushPendingDeletions(all: Bool = false)`
+- `confirmsClosingEditors()`: hỏi về từng clip đang sửa dở trước khi thoát app.
 
 ## Ghi chú cho người sửa
 
@@ -99,6 +100,7 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - `Modules/Clipboard/Core/ClipLibrary.swift` — What the Library window lists: everything, or the clips of one kind, source app or board.
 - `Modules/Clipboard/Core/ClipModels.swift` — Something just read from the pasteboard, before it is stored.
 - `Modules/Clipboard/Core/ClipMultiSelection.swift` — Which clips of a list are selected, the way a file list selects: a click picks one, Command-click adds or removes one, Shift-click picks a range.
+- `Modules/Clipboard/Core/LibraryKeys.swift` — Mỗi phím mũi tên đi bao nhiêu clip trong Thư viện: một hàng thẻ, một thẻ, hay một dòng.
 - `Modules/Clipboard/Core/ClipOrganising.swift` — A time to be reminded of a clip at.
 - `Modules/Clipboard/Core/ClipPanelKeyMap.swift` — Modifier keys held during a key press, independent of AppKit.
 - `Modules/Clipboard/Core/ClipQuery.swift` — A search typed by the user: free text plus optional `@kind` and `@app` filters.
@@ -125,6 +127,7 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - `Modules/Clipboard/Core/SearchFolding.swift` — Normalises text so that search ignores case and diacritics.
 - `Modules/Clipboard/Core/TextTransform.swift` — A tool that rewrites the text of a clip: cleaning it up, changing its letter case or naming style, reformatting JSON, or encoding and decoding it.
 - `Modules/Clipboard/Core/VaultCrypto.swift` — The random data key that encrypts vault content.
+- `Modules/Clipboard/Feature/ClipAccessibility.swift` — Mỗi clip là một nút với VoiceOver: tên, nguồn, lúc nào, và các việc chép, dán, xoá.
 - `Modules/Clipboard/Feature/BackupPanels.swift` — The save and open panels of the Backup settings, and the line of text that reports the outcome.
 - `Modules/Clipboard/Feature/BoardViews.swift` — The symbols a board can use.
 - `Modules/Clipboard/Feature/ClipCardView.swift` — One history entry in the clipboard row.
@@ -165,12 +168,11 @@ Trợ năng để tự dán (gửi ⌘V) và để nghe ⌘V; Lời nhắc cho "
 - Lịch sử thường (ngoài board bị khoá) lưu không mã hoá.
 - Chưa giới hạn số lần nhập sai mật mã két.
 - Công cụ sửa văn bản không dùng được cho mục trong board bị khoá (kết quả sẽ nằm ngoài két, không mã hoá), và không giữ định dạng RTF, HTML của mục gốc.
-- Công cụ không áp dụng được (ví dụ định dạng JSON trên chữ thường) chỉ báo bằng tiếng bíp, chưa có lời giải thích.
 - Công cụ sửa văn bản chỉ có trong menu chuột phải, chưa có phím tắt.
 - Bản sao lưu không mã hoá và không chứa board bị khoá cùng các mục trong đó. Khi nhập, không mục nào được ghim vào board đang bị khoá.
 - Bản sao lưu là một tệp JSON nạp trọn vào bộ nhớ; lịch sử có nhiều ảnh lớn sẽ cho tệp lớn.
 - Library không hiện board bị khoá và các mục trong két, kể cả khi két đang mở.
-- Library chưa điều khiển được bằng bàn phím (mũi tên, Return, ⌫) và chưa chọn được nhiều mục.
+- Return trong Library chép clip chứ không dán: Library đang ở trước nên lệnh dán sẽ rơi vào chính ô tìm của nó.
 - Khi bật nhận mã hex không có `#`, từ tiếng Anh chỉ gồm các chữ a đến f dài 6 hoặc 8 ký tự (ví dụ "decade") cũng bị ghi là màu. Tuỳ chọn chỉ áp dụng cho lần chép sau khi bật; mục cũ không đổi loại.
 - Chép màu dạng HSL làm tròn tới độ và phần trăm nguyên, nên có thể lệch một đơn vị màu so với mã gốc.
 - Kéo một mục gồm nhiều tệp ra app khác chỉ mang theo tệp đầu tiên.
@@ -212,3 +214,6 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-12-27 — nâng cấp kho bị ngắt giữa chừng làm lần mở sau báo trùng cột. Sửa: cả lần nâng cấp là một giao dịch, cột đã có thì bỏ qua — `InterruptedUpgradeTests`.
 - 2026-12-27 — bảng khoá đã mở mà lịch sử thường trống thì trang báo chưa chép gì. Sửa: `ClipboardViewModel.emptyList` xét bảng đang chọn trước — `EmptyListTests`.
 - 2026-12-27 — xem trước link tự tải cả link có `accessToken`, `pwd`, `resetpassword`, `verifyEmail`… và có thể làm hỏng link dùng một lần. Sửa: tách chữ kiểu camelCase và chữ dính liền, thêm vài tên và máy chủ — `LinkPreviewPolicyTests`.
+- 2026-12-28 — sửa clip rồi đóng cửa sổ là mất. Sửa: hỏi Lưu, Huỷ, Bỏ, kể cả khi bấm Esc — `ClipEditorWindowTests`.
+- 2026-12-28 — VoiceOver không nhận ra clip là nút, Thư viện không đi được bằng mũi tên. Sửa: `clipAccessibility`, `LibraryKeys` — `LibraryKeysTests`.
+- 2026-12-28 — 13 chỗ chỉ kêu bíp nay nói rõ việc gì, vì sao, làm gì tiếp — thử tay.
