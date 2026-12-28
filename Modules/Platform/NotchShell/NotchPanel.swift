@@ -10,7 +10,7 @@ final class NotchPanel: NSPanel {
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        level = .notch
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -80,7 +80,7 @@ final class NotchClickCatcher: NSPanel {
     init() {
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        level = .notch
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false

@@ -78,3 +78,4 @@ Ghi màn hình (chụp); Trợ năng (chụp cuộn gửi lệnh cuộn).
 Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 
 - 2026-12-27 — chụp khi chưa có quyền Ghi màn hình chỉ ra hình nền mà không nói gì. Sửa: hỏi quyền trước khi chụp (`ScreenPermission`), có nút mở Cài đặt hệ thống, và "Vẫn chụp" phòng khi macOS chưa báo quyền vừa cấp cho app đang chạy — `CapturePermissionTests`; hộp hỏi chưa thử tay.
+- 2026-12-28 — hộp hỏi quyền Ghi màn hình đã thử tay: hiện đúng, Huỷ thì không chụp gì; nay đứng trước notch.

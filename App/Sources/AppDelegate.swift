@@ -70,8 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = L10n.string("notes.quit.detail")
         alert.addButton(withTitle: L10n.string("notes.quit.stay"))
         alert.addButton(withTitle: L10n.string("notes.quit.leave")).hasDestructiveAction = true
-        NSApp.activate()
-        if alert.runModal() == .alertSecondButtonReturn { return true }
+        if alert.runInFrontOfNotch() == .alertSecondButtonReturn { return true }
         notes.showPage()
         return false
     }

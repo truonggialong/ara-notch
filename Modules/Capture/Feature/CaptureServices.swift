@@ -22,8 +22,7 @@ enum ScreenPermission {
         alert.addButton(withTitle: L10n.string("capture.permission.open"))
         alert.addButton(withTitle: L10n.string("capture.permission.cancel"))
         alert.addButton(withTitle: L10n.string("capture.permission.anyway"))
-        NSApp.activate()
-        switch alert.runModal() {
+        switch alert.runInFrontOfNotch() {
         case .alertFirstButtonReturn:
             // Puts AraNotch in the list of the pane, where it can then be switched on.
             CGRequestScreenCaptureAccess()

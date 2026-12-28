@@ -54,6 +54,8 @@ Những gì app gọi (hàm `public` của controller; các kiểu `public` khá
 - `NotchController.setRestingActivity(_ activity: NotchLiveActivity?, id: String)`
 - `NotchController.var treatsDisplaysAsNotchless = false`
 
+- `NSAlert.runInFrontOfNotch()` — hỏi bằng hộp đứng trước notch.
+
 ## Ghi chú cho người sửa
 
 - **Ngoại lệ có chủ ý:** `ShortcutAction` (danh mục phím tắt toàn cục, có tên hành động của Clipboard, Translate, Capture) nằm ở đây, vì việc kiểm tra trùng phím cần thấy mọi phím. Thêm một phím tắt toàn cục mới cho tính năng = thêm một case ở đây; đó là thay đổi giao diện công khai của nền tảng, phải báo trước.
@@ -133,6 +135,7 @@ Không cần quyền nào. `PointerMonitor` theo dõi chuột toàn cục không
 - `Modules/Platform/NotchShell/NotchController.swift` — Owns the notch window and connects pointer input to the state machine.
 - `Modules/Platform/NotchShell/NotchLiveActivity.swift` — Something shown beside the closed notch for a short while: one view to the left of the notch and one to the right.
 - `Modules/Platform/NotchShell/NotchPage.swift` — A page shown inside the open notch: its tab descriptor plus the view to display.
+- `Modules/Platform/NotchShell/NSAlert+Notch.swift` — Hộp hỏi đứng trước notch đang mở (`runInFrontOfNotch`), và mức cửa sổ của notch.
 - `Modules/Platform/NotchShell/NotchPanel.swift` — Transparent window that sits above the menu bar.
 - `Modules/Platform/NotchShell/NotchRootView.swift` — The notch itself: a black shape that grows from the notch into the open panel.
 - `Modules/Platform/NotchShell/NotchShape.swift` — Black notch outline: rounded bottom corners, and concave "ears" where it meets the screen edge.
@@ -178,3 +181,4 @@ Mỗi dòng: ngày — lỗi hoặc thay đổi — test đã thêm — commit.
 - 2026-11-16 — thêm `AraIcon.awake`.
 - 2026-11-16 — thông báo nói bằng hình (chủ dự án duyệt trang docs/research/notice-pictograms.html): bộ 29 biểu tượng riêng `AraPictogram`; kiểu thông báo `AraGlance` (biểu tượng bên trái camera, hình đo hoặc chữ ngắn tối đa 120 pt bên phải, hai bên bằng nhau, màu theo nơi gửi `AraNoticeColor`, chuyển động nhỏ cho biểu tượng); `AraSign.Icon.pictogram` cho biển lớn — thử tay bằng ảnh chụp 13 thông báo.
 - 2026-12-27 — bấm vào ô phím tắt rồi chuyển app hay đóng Cài đặt mà không gõ thì mọi phím tắt toàn máy chết. Sửa: ô ngừng ghi khi cửa sổ mất phím, đóng, hay khi nó rời cửa sổ — `ShortcutRecorderTests`.
+- 2026-12-28 — hộp hỏi hiện ra dưới notch đang mở hay đang ghim nên không đọc được. Sửa: `NSAlert.runInFrontOfNotch()` đặt hộp trên notch; App (thoát khi ghi chú chưa lưu) và Capture (chưa có quyền chụp) dùng nó — `AlertInFrontTests`, thử tay.
