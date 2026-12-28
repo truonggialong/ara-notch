@@ -4,27 +4,23 @@
 
 A macOS app that turns the MacBook notch into a small control panel: clipboard, now playing, timers, calendar and reminders, notes, a file shelf, screen capture, quick translate and the state of coding agents.
 
-## Mới trong bản 1.1.0 · New in 1.1.0
+## Mới trong bản 1.1.1 · New in 1.1.1
 
-- **Notch mới, gọn hơn:** tên trang cạnh camera, mỗi trang một cỡ, nút tròn quanh notch và lưới "Mọi trang" có phím tắt.
-- **Nền kính và chuyển động mềm hơn:** nền đen, kính tối hay Liquid Glass; notch mở hơi nảy, đóng gọn.
-- **Thông báo bằng hình:** bộ 29 biểu tượng riêng; hình cho những gì nhìn là hiểu, thêm một dòng chữ ngắn khi cần tên. Notch luôn cân giữa quanh camera.
-- **Hai thứ cạnh notch cùng lúc:** chọn nhạc, hẹn giờ, hay cả hai.
-- **Đếm ngược tới cuộc họp** ngay cạnh notch.
-- **Giữ máy thức:** theo thời gian, đến một giờ, khi một app còn mở hay đến khi tải xong; có thể cho màn hình tắt, tự dừng khi pin yếu, nhắc để gia hạn, tự bật theo app, màn hình ngoài hay giờ làm việc.
-- **Tiến độ tải xuống** cạnh notch.
-- **Agent nhẹ máy hơn,** báo khi gần hết giới hạn sử dụng.
+- **Board khoá kín hơn:** mã hoá cả tên clip và chữ trong ảnh, tự đóng khi khoá màn hình hay máy ngủ.
+- **Dữ liệu an toàn hơn:** sửa các lỗi có thể làm mất chữ trong Ghi chú, ảnh hay clip vừa khôi phục; hỏi trước khi bỏ thứ đang sửa dở.
+- **Nhẹ máy hơn nhiều** khi agent đang chạy hay hẹn giờ đang đếm.
+- **Báo lỗi rõ ràng:** việc gì không làm được, vì sao, bấm vào đâu để làm tiếp.
+- **Thư viện clipboard** dùng được bằng phím mũi tên và VoiceOver; nút Dán dán vào app đang làm dở.
+- **Ổn định hơn:** sửa hơn 40 lỗi. Xem đủ ở [ghi chú bản 1.1.1](docs/releases/1.1.1.md).
 
 ---
 
-- **A new, neater notch:** the page's name beside the camera, each page at its own size, round buttons around the notch and an "All pages" grid with shortcuts.
-- **Glass and softer motion:** black, dark glass or Liquid Glass; the notch opens with a little bounce and closes neatly.
-- **Notices in pictures:** a set of 29 pictures of its own; pictures for what reads at a glance, a short line of text when a name is needed. The notch stays centred on the camera.
-- **Two things beside the notch:** music, a timer, or both.
-- **Countdown to meetings** beside the notch.
-- **Keep awake:** for a while, until a time, while an app is open or until downloads finish; it can let the display sleep, stops on a low battery, reminds you to extend it, and turns on by itself for an app, an external display or working hours.
-- **Download progress** beside the notch.
-- **Lighter agent watching,** with a warning near your usage limit.
+- **Locked boards keep more to themselves:** clip titles and text in pictures are encrypted too, and boards close when the screen locks or the Mac sleeps.
+- **Safer data:** fixed cases that could lose text in Notes, pictures or clips just restored; asks before discarding what you are editing.
+- **Far lighter on the Mac** while an agent works or a timer runs.
+- **Clear messages:** what could not be done, why, and where to click to go on.
+- **Clipboard Library** works with the arrow keys and VoiceOver; Paste goes into the app you were working in.
+- **Steadier:** more than 40 fixes. See the [notes for 1.1.1](docs/releases/1.1.1.md).
 
 ## Tính năng · Features
 
